@@ -84,8 +84,10 @@ exergy run examples/agent_process_recipe.json --json
 
 Modes have strict behavior:
 
-- `validate-only` checks workflow names, fields, required inputs, JSON types,
-  enum values, output formats, and paths. It does not calculate or write.
+- `validate-only` checks workflow names, fields, required inputs, JSON types
+  (including dynamic object values), enum values, output formats, and paths.
+  It does not calculate or write. Numeric ranges and engineering constraints
+  are checked during `dry-run`; preflight is not full JSON Schema validation.
 - `dry-run` performs calculations so the agent can inspect selected profiles,
   assumptions, warnings, Fidelity Tier, and refinements. It never writes files.
 - `execute` performs the calculation and writes only the output paths explicitly

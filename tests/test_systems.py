@@ -202,3 +202,46 @@ def test_timeseries_rejects_duplicate_timestamps_and_power_ambiguity():
             components=[{"id": "load", "kind": "converter"}],
             records=[record, record],
         )
+
+
+@pytest.mark.parametrize(
+    ("typed_unit", "basis", "expected"),
+    [
+        ("MWh_LHV", "LHV", 104),
+        ("MWh_HHV", "HHV", 93),
+        ("kWh_LHV", "LHV", 0.104),
+    ],
+)
+def test_connected_system_preserves_typed_fuel_basis(typed_unit, basis, expected):
+    result = xi.analyze_system(
+        "fuel storage",
+        components=[{"id": "tank", "kind": "storage"}],
+        flows=[
+            {
+                "id": "fuel",
+                "energy": 100,
+                "unit": typed_unit,
+                "target": "tank",
+                "carrier": "natural gas",
+            }
+        ],
+        accumulations=[
+            {
+                "component": "tank",
+                "energy_change": 100,
+                "unit": typed_unit,
+                "carrier": "natural gas",
+            }
+        ],
+    )
+    reference = xi.assess(carrier="natural gas", energy=100, unit=typed_unit)
+    assert result.exergy.input_exergy == pytest.approx(expected)
+    assert result.flows[0].exergy_factor == reference.exergy_factor.value
+    assert result.accumulations[0].exergy_change == pytest.approx(expected)
+    assert result.exergy.destruction_exergy == pytest.approx(0)
+    payload = result.to_dict()
+    for item in [payload["flows"][0], payload["accumulations"][0]]:
+        assert item["basis"] == basis
+        assert item["original_unit"] == typed_unit
+        assert item["unit"] == "MWh"
+    jsonschema.validate(payload, xi.load_schema("system-analysis"))

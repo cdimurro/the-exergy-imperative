@@ -217,3 +217,49 @@ def test_waste_heat_matching_rejects_nonfinite_source_temperatures(field, value)
                 }
             ],
         )
+
+
+@pytest.mark.parametrize("surface", ["python", "recipe"])
+def test_waste_heat_cascade_preserves_source_capacity(surface):
+    sources = [
+        {
+            "name": "s",
+            "available_heat_mwh": 100,
+            "supply_temperature_c": 300,
+            "minimum_outlet_temperature_c": 100,
+        }
+    ]
+    demands = [
+        {
+            "name": "hot",
+            "required_heat_mwh": 25,
+            "supply_temperature_c": 250,
+            "return_temperature_c": 100,
+        },
+        {
+            "name": "warm",
+            "required_heat_mwh": 75,
+            "supply_temperature_c": 200,
+            "return_temperature_c": 150,
+        },
+    ]
+    if surface == "python":
+        result = xi.match_waste_heat(sources, demands).to_dict()
+    else:
+        response = xi.run_recipe(
+            {
+                "workflow": "waste-heat",
+                "inputs": {"sources": sources, "demands": demands},
+            },
+            mode="dry-run",
+        ).to_dict()
+        assert response["artifacts"] == []
+        result = response["result"]
+
+    # The fixed 0.5 MWh/C capacity gives 25 MWh then 45 MWh down to 160 C.
+    assert [item["heat_recovered_mwh"] for item in result["matches"]] == pytest.approx(
+        [25, 45]
+    )
+    assert result["totals"]["heat_recovered_mwh"] == pytest.approx(70)
+    assert result["unmatched_source_heat_mwh"] == {"s": pytest.approx(30)}
+    assert result["unmet_demand_heat_mwh"] == {"hot": 0, "warm": pytest.approx(30)}

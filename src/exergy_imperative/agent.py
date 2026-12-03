@@ -862,7 +862,7 @@ WORKFLOW_SPECS: tuple[WorkflowSpec, ...] = (
             "required": ["sources", "demands"],
             "additionalProperties": False,
         },
-        "engineering",
+        "waste-heat",
         output_formats=_COMMON_REPORT_FORMATS,
     ),
     WorkflowSpec(
@@ -1649,7 +1649,9 @@ def _validate_schema_value(
                     details={"path": path, "missing_fields": missing},
                 )
             for name, item in value.items():
-                child_schema = properties.get(name, {})
+                child_schema = properties.get(
+                    name, field_schema.get("additionalProperties", {})
+                )
                 if isinstance(child_schema, Mapping):
                     _validate_schema_value(
                         workflow,

@@ -26,6 +26,8 @@ The absence of those fields does not prove a T0-based thermal number wrong.
 The API uses only the standard library, performs no I/O and accepts no physical
 result as verified. Invalid supplied numbers or non-JSON metadata raise
 `ValueError`. Results follow the packaged `exergy-reference-assessment/1` schema.
+Discover it with `list_schemas()` and load it with
+`load_schema("exergy-reference-assessment")`.
 The regression tests use synthetic cases for the audit's 12 partial and eight
 absent reference patterns; they are not new measurements or numerical validation
 of those historical estimates.

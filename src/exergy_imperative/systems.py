@@ -15,7 +15,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from .balance import analyze_balance
 from .models import BalanceResult, ExergyStream, FidelityTier
 from .registry import DEFAULT_REGISTRY, Registry
-from .units import convert_energy, exergy_unit_for
+from .units import convert_energy, energy_basis, exergy_unit_for
 
 SYSTEM_COMPONENT_KINDS: tuple[str, ...] = (
     "source",
@@ -301,6 +301,8 @@ class ResolvedSystemFlow:
     tier: FidelityTier
     source_id: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    original_unit: str | None = None
+    basis: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -316,6 +318,10 @@ class ResolvedSystemFlow:
             "factor_status": self.factor_status,
             "tier": self.tier.value,
         }
+        if self.original_unit is not None:
+            payload["original_unit"] = self.original_unit
+        if self.basis is not None:
+            payload["basis"] = self.basis
         if self.carrier is not None:
             payload["carrier"] = self.carrier
         if self.source_id is not None:
@@ -337,6 +343,8 @@ class ResolvedAccumulation:
     carrier: str | None = None
     source_id: str | None = None
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    original_unit: str | None = None
+    basis: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -349,6 +357,10 @@ class ResolvedAccumulation:
             "factor_status": self.factor_status,
             "tier": self.tier.value,
         }
+        if self.original_unit is not None:
+            payload["original_unit"] = self.original_unit
+        if self.basis is not None:
+            payload["basis"] = self.basis
         if self.carrier is not None:
             payload["carrier"] = self.carrier
         if self.source_id is not None:
@@ -540,7 +552,7 @@ def _resolve_quality(
         raise ValueError(
             f"{name} requires exergy, exergy_factor, or a carrier with a factor"
         )
-    profile = registry.get("carrier", carrier)
+    profile = registry.resolve_carrier(carrier, energy_basis(original_unit))
     parameter = profile.parameter("exergy_factor", source_version=registry.data_version)
     if parameter is None:
         raise ValueError(
@@ -592,6 +604,8 @@ def _resolve_flow(
             tier=tier,
             source_id=source_id,
             metadata=flow.metadata,
+            original_unit=flow.unit,
+            basis=energy_basis(flow.unit),
         ),
         warnings,
     )
@@ -632,6 +646,8 @@ def _resolve_accumulation(
             carrier=accumulation.carrier,
             source_id=source_id,
             metadata=accumulation.metadata,
+            original_unit=accumulation.unit,
+            basis=energy_basis(accumulation.unit),
         ),
         warnings,
     )

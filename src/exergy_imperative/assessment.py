@@ -182,26 +182,6 @@ def _resolve_named_profile(
     return registry.get(category, value)
 
 
-def _select_basis_carrier(
-    registry: Registry, carrier: str, basis: str | None
-) -> Profile:
-    profile = registry.get("carrier", carrier)
-    if basis is None:
-        return profile
-    basis_key = basis.strip().upper()
-    if basis_key not in {"HHV", "LHV"}:
-        raise ValueError("basis must be HHV or LHV")
-    family_name = profile.id
-    if family_name in {"hydrogen-hhv", "hydrogen-lhv"}:
-        return registry.get("carrier", f"hydrogen-{basis_key.lower()}")
-    if family_name in {"natural-gas-hhv", "methane-lhv"}:
-        target = "natural-gas-hhv" if basis_key == "HHV" else "methane-lhv"
-        return registry.get("carrier", target)
-    if profile.metadata.get("basis", "").upper() != basis_key:
-        raise ValueError(f"no {basis_key} profile is bundled for {profile.label}")
-    return profile
-
-
 def _temperature_parameter(
     value: float | str | None,
     unit: str,
@@ -606,7 +586,7 @@ def assess(
     if technology_profile and carrier is None:
         carrier = technology_profile.metadata.get("input_carrier")
     carrier_profile = (
-        _select_basis_carrier(registry, carrier, resolved_basis) if carrier else None
+        registry.resolve_carrier(carrier, resolved_basis) if carrier else None
     )
     if technology_profile and carrier_profile:
         default_carrier_id = technology_profile.metadata.get("input_carrier")

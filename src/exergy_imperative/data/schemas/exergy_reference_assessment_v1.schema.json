@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cdimurro/the-exergy-imperative/schemas/exergy_reference_assessment_v1.schema.json",
   "title": "Full-reference metadata assessment; no closed-account certificate",
   "type": "object",
   "additionalProperties": false,

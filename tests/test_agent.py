@@ -412,3 +412,80 @@ def test_agent_cli_json_mode_converts_prose_only_command_output(tmp_path, capsys
     assert main(["enrich", str(source), "--output", str(output), "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload == {"output": str(output), "record_count": 1}
+
+
+def test_waste_heat_result_conforms_to_discovered_schema():
+    contract = xi.describe_workflow("waste-heat")
+    response = xi.run_recipe(
+        {
+            "workflow": "waste-heat",
+            "inputs": {
+                "sources": [
+                    {
+                        "name": "s",
+                        "available_heat_mwh": 100,
+                        "supply_temperature_c": 300,
+                        "minimum_outlet_temperature_c": 100,
+                    }
+                ],
+                "demands": [
+                    {
+                        "name": "hot",
+                        "required_heat_mwh": 25,
+                        "supply_temperature_c": 250,
+                        "return_temperature_c": 100,
+                    }
+                ],
+            },
+        },
+        mode="dry-run",
+    ).to_dict()
+    schema = xi.load_schema(contract["output_schema"]["name"])
+    jsonschema.validate(response["result"], schema)
+    assert response["result"]["totals"]["heat_recovered_mwh"] == pytest.approx(25)
+    assert response["artifacts"] == []
+    invalid = dict(response["result"], totals={"heat_recovered_mwh": "25"})
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate(invalid, schema)
+
+
+@pytest.mark.parametrize(
+    "composition", [{"x": "not numeric"}, {"x": "1.0"}, {"x": True}]
+)
+def test_validate_only_checks_dynamic_numeric_composition_without_writes(
+    composition, tmp_path
+):
+    output = tmp_path / "must-not-exist.json"
+    recipe = {
+        "workflow": "material-balance",
+        "inputs": {
+            "name": "split",
+            "components": [{"id": "s", "kind": "reactor-separator"}],
+            "streams": [
+                {"id": "feed", "mass": 10, "target": "s", "composition": composition},
+                {"id": "product", "mass": 10, "source": "s", "material": "x"},
+            ],
+        },
+        "outputs": {"json": str(output)},
+    }
+    response = xi.safe_run_recipe(recipe, mode="validate-only")
+    assert response["ok"] is False
+    assert response["error"]["code"] == "INVALID_INPUT_TYPE"
+    assert response["error"]["details"]["path"] == "streams[0].composition.x"
+    assert not output.exists()
+    recipe["inputs"]["streams"][0]["composition"] = {"x": 1.0}
+    valid = xi.run_recipe(recipe, mode="validate-only").to_dict()
+    assert valid["plan"]["valid"] is True
+    assert "result" not in valid
+    assert not output.exists()
+
+
+def test_reference_assessment_schema_is_publicly_discoverable():
+    schemas = {item["filename"]: item for item in xi.list_schemas()}
+    contract = schemas["exergy_reference_assessment_v1.schema.json"]
+    result = xi.assess_exergy_reference({"T0_K": 283.15})
+    jsonschema.validate(result, xi.load_schema(contract["name"]))
+    assert contract["$id"]
+    assert result["reference_gate"] == "unresolved"
+    assert result["physical_account_verified"] is False
+    assert result["claim_permitted"] is False

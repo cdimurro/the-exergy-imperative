@@ -226,7 +226,17 @@ class AssessmentResult:
         if "energy" in overrides:
             normalized_override = None
         request.update(overrides)
+        technology_pack = request.pop("_technology_pack", None)
+        if technology_pack is not None:
+            from .packs import _validate_assessment_performance
+
+            _validate_assessment_performance(technology_pack, request)
         result = assess(**request)
+        if technology_pack is not None:
+            _validate_assessment_performance(
+                technology_pack, request, assessment=result
+            )
+            result.request["_technology_pack"] = technology_pack
         if normalized_override is not None:
             result.normalized = bool(normalized_override)
             result.request["_normalized_override"] = bool(normalized_override)

@@ -11,7 +11,7 @@ from typing import Any, Mapping
 
 from .assessment import assess
 from .materials import convert_mass
-from .models import Estimate, FidelityTier, Parameter, ValueStatus
+from .models import AssessmentResult, Estimate, FidelityTier, Parameter, ValueStatus
 from .processes import (
     DEFAULT_PROCESS_CATALOG,
     ProcessAssessment,
@@ -933,6 +933,40 @@ def write_technology_pack_template(path: str | Path) -> Path:
     return target
 
 
+def _validate_assessment_performance(
+    definition: TechnologyPack,
+    inputs: Mapping[str, Any],
+    *,
+    assessment: AssessmentResult | None = None,
+) -> None:
+    technology = inputs.get("technology")
+    if technology is not None:
+        profile = definition.registry().get("technology", str(technology))
+        model = definition.model_registry().get(
+            str(profile.metadata.get("model", "converter"))
+        )
+        if assessment is not None:
+            effective_profile = assessment.request["registry"].get(
+                "technology", str(technology)
+            )
+            parameter_name = str(
+                effective_profile.metadata.get(
+                    "performance_parameter", model.performance_parameter
+                )
+            )
+            parameter = assessment.parameters[parameter_name]
+            for performance in (parameter.value, parameter.low, parameter.high):
+                if performance is not None:
+                    model.validate_performance(performance)
+            return
+        else:
+            performance = inputs.get("performance")
+            if performance is None:
+                performance = inputs.get(model.performance_parameter)
+        if performance is not None:
+            model.validate_performance(performance)
+
+
 def assess_with_pack(
     pack: TechnologyPack | Mapping[str, Any] | str | Path,
     **inputs: Any,
@@ -940,18 +974,11 @@ def assess_with_pack(
     """Run the standard assessment engine against one explicitly loaded pack."""
 
     definition = load_technology_pack(pack)
-    technology = inputs.get("technology")
-    if technology is not None:
-        profile = definition.registry().get("technology", str(technology))
-        model = definition.model_registry().get(
-            str(profile.metadata.get("model", "converter"))
-        )
-        performance = inputs.get("performance")
-        if performance is None:
-            performance = inputs.get(model.performance_parameter)
-        if performance is not None:
-            model.validate_performance(performance)
-    return assess(**inputs, registry=definition.registry())
+    _validate_assessment_performance(definition, inputs)
+    result = assess(**inputs, registry=definition.registry())
+    _validate_assessment_performance(definition, inputs, assessment=result)
+    result.request["_technology_pack"] = definition
+    return result
 
 
 def assess_performance_with_pack(

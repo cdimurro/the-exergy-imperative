@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Preserve each waste-heat source's original constant heat capacity through
+  sequential matches; advertise a dedicated schema for the unchanged result.
+- Resolve typed HHV/LHV units consistently in connected-system flows and
+  storage changes, retaining the declared basis and original unit in results.
+- Keep caller technology-pack model limits active during assessment refinement,
+  including registry-resolved performance defaults, without replacing an
+  explicit registry or its carrier-source provenance.
+- Validate dynamic numeric object values in recipe preflight without calculations
+  or writes; document that engineering ranges still require dry-run.
+- Expose the reference-assessment schema through public discovery and correct
+  the documented scalar suite count to 32. No scientific constants changed.
+
 ## 0.7.1 - 2026-10-10
 
 - Add the dependency-free `assess_exergy_reference` reporting API and a packaged
