@@ -19,6 +19,11 @@ record, then turn it into an auditable decision.**
 | **[Quantity and Quality](https://github.com/cdimurro/quantity-and-quality)** | You need the canonical `fx` calculation kernel, CLI, schemas, and keyless MCP server (`quantity-and-quality`). |
 | **[Exergy Ledger](https://github.com/cdimurro/exergy-ledger)** | You need the open glocal physical-state energy-quality database, SQLite views, Parquet exports, and MCP server (`exergy-ledger`). |
 | **The Exergy Imperative** | You need to turn utility, telemetry, or ledger data into prioritized losses, emissions, public-health benefit screening, economics, and reports (`exergy-imperative`). |
+| **[Information Physics](https://github.com/cdimurro/information-physics)** | You need vector Real-Value Accounts, identifiability and value-of-information analysis, and Value Cases for what to measure next (`information-physics`). |
+
+All five public repositories are MIT-licensed and share one physical currency,
+accessible exergy in `MWh_ex`, and one principle: match the thermodynamic
+quality of a source to the quality a task needs, so less exergy is destroyed.
 
 ## Why this library
 
@@ -263,6 +268,17 @@ factors and is not silently double-counted as an energy flow.
   cement, steel reheat, food processing, district energy.
 - Engineering screens for steam systems, heat pumps, furnaces, refrigeration,
   compressed air, and waste-heat matching.
+- Exergy Matching plans that rank supply options by destroyed exergy and
+  generated entropy, with exact avoided destruction against a baseline and a
+  strict Second-Law guard against impossible conversions.
+- Material circularity screening that compares virgin refining with secondary
+  recovery using exact ideal-mixing separation work plus reduction Gibbs
+  energy, reporting exergy saved, entropy avoided, emissions avoided, and
+  tailings avoided.
+- Biosphere impact and restoration engineering in physical units only:
+  thermal plume rise against a watershed limit, entropy exported, restoration
+  exergy for emitted CO2, displaced solar exergy capture, and restoration
+  Second-Law efficiency, with no valuation policy or dollar offsets.
 - Generic connected-system accounting with eleven component primitives,
   multi-input/multi-output boundaries, explicit storage change, and weighted
   chronological records.

@@ -307,3 +307,11 @@ def to_quantity_quality(result: AssessmentResult) -> dict[str, Any]:
             name: parameter.to_dict() for name, parameter in result.assumptions.items()
         },
     }
+
+
+# Re-exported here so callers keep importing companion adapters from interop;
+# the import stays at the bottom because interop_companion depends on this module.
+from .interop_companion import (  # noqa: E402, F401
+    from_exergy_ledger_biosphere,
+    from_exergy_ledger_material,
+)

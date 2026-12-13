@@ -19,8 +19,11 @@ from .agent import LIBRARY_VERSION, error_response, safe_run_recipe
 from .agent import describe_workflow as describe_workflow_contract
 from .agent import list_capabilities as agent_capabilities
 from .agent import search_capabilities as search_agent_capabilities
+from .biosphere import assess_biosphere_impact as _assess_biosphere_impact
+from .circularity import screen_material_circularity as _screen_material_circularity
 from .datasets import list_datasets
 from .health import list_health_benefit_factors
+from .matching import SupplyCandidate, optimize_exergy_matching
 from .packs import bundled_technology_pack_info, technology_pack_coverage
 from .registry import DEFAULT_REGISTRY
 
@@ -269,6 +272,99 @@ def create_mcp_server() -> Server:
             return technology_pack_coverage(pack)
         except Exception as exc:
             return error_response(exc, command="technology_pack_default_coverage")
+
+    @server.tool()
+    def optimize_exergy_matching_tool(
+        demand_energy_mwh: float,
+        demand_temp_c: float,
+        candidates: list[dict[str, Any]] | None = None,
+        return_temp_c: float | None = None,
+        ambient_temp_c: float = 20.0,
+        baseline_name: str | None = None,
+    ) -> dict[str, Any]:
+        """Rank supply options by destroyed exergy and generated entropy.
+
+        Omit candidates to use the built-in screening defaults.
+        """
+
+        try:
+            pool = (
+                [SupplyCandidate(**item) for item in candidates]
+                if candidates is not None
+                else None
+            )
+            return optimize_exergy_matching(
+                demand_energy_mwh,
+                demand_temp_c,
+                pool,
+                return_temp_c=return_temp_c,
+                ambient_temp_c=ambient_temp_c,
+                baseline_name=baseline_name,
+            ).as_dict()
+        except Exception as exc:
+            return error_response(exc, command="optimize_exergy_matching")
+
+    @server.tool()
+    def screen_material_circularity_tool(
+        material_code: str,
+        mass_tonnes: float,
+        virgin_grade_wt_pct: float,
+        secondary_grade_wt_pct: float,
+        molar_mass_g_per_mol: float,
+        reduction_gibbs_mj_per_kg: float = 0.0,
+        virgin_second_law_eff: float = 0.10,
+        secondary_second_law_eff: float = 0.25,
+        grid_emission_tco2e_per_mwh: float = 0.35,
+        ambient_temp_c: float = 20.0,
+    ) -> dict[str, Any]:
+        """Compare virgin refining with secondary recovery exergy and emissions."""
+
+        try:
+            return _screen_material_circularity(
+                material_code,
+                mass_tonnes,
+                virgin_grade_wt_pct=virgin_grade_wt_pct,
+                secondary_grade_wt_pct=secondary_grade_wt_pct,
+                molar_mass_g_per_mol=molar_mass_g_per_mol,
+                reduction_gibbs_mj_per_kg=reduction_gibbs_mj_per_kg,
+                virgin_second_law_eff=virgin_second_law_eff,
+                secondary_second_law_eff=secondary_second_law_eff,
+                grid_emission_tco2e_per_mwh=grid_emission_tco2e_per_mwh,
+                ambient_temp_c=ambient_temp_c,
+            ).as_dict()
+        except Exception as exc:
+            return error_response(exc, command="screen_material_circularity")
+
+    @server.tool()
+    def assess_biosphere_impact_tool(
+        thermal_reject_mwh: float = 0.0,
+        reject_temp_c: float | None = None,
+        receiving_water_temp_c: float = 15.0,
+        receiving_water_limit_c: float = 25.0,
+        water_flow_m3_per_s: float | None = None,
+        co2_emitted_tonnes: float = 0.0,
+        restoration_dac_mwh_ex_per_tco2: float = 1.5,
+        land_disturbed_km2: float = 0.0,
+        biome_solar_npp_mwh_ex_per_km2_yr: float | None = None,
+        ambient_temp_c: float = 20.0,
+    ) -> dict[str, Any]:
+        """Assess thermal, carbon, and land consequences in physical units only."""
+
+        try:
+            return _assess_biosphere_impact(
+                thermal_reject_mwh=thermal_reject_mwh,
+                reject_temp_c=reject_temp_c,
+                receiving_water_temp_c=receiving_water_temp_c,
+                receiving_water_limit_c=receiving_water_limit_c,
+                water_flow_m3_per_s=water_flow_m3_per_s,
+                co2_emitted_tonnes=co2_emitted_tonnes,
+                restoration_dac_mwh_ex_per_tco2=restoration_dac_mwh_ex_per_tco2,
+                land_disturbed_km2=land_disturbed_km2,
+                biome_solar_npp_mwh_ex_per_km2_yr=biome_solar_npp_mwh_ex_per_km2_yr,
+                ambient_temp_c=ambient_temp_c,
+            ).as_dict()
+        except Exception as exc:
+            return error_response(exc, command="assess_biosphere_impact")
 
     return server
 
