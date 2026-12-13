@@ -41,33 +41,71 @@ _RECIPE_SCHEMA = {
 }
 # name -> (workflow id, one-line description) for the uniform recipe tools.
 _RECIPE_TOOLS: tuple[tuple[str, str, str], ...] = (
-    ("calculate_exergy", "assessment",
-     "Assess a carrier, service, or technology with progressive-fidelity exergy accounting."),
-    ("assess_process", "process-assessment",
-     "Run an integrated process exergy, impact, opportunity, and economic assessment."),
-    ("screen_impacts", "impacts",
-     "Screen greenhouse gases and pollutant inventories with health context."),
-    ("estimate_public_health_benefits", "health-benefits",
-     "Apply sourced EPA regional ranges for monetized outdoor-air health benefits."),
-    ("evaluate_project_economics", "economics",
-     "Calculate project cash flow, payback, levelized costs, and abatement economics."),
-    ("analyze_system", "system-analysis",
-     "Account for energy and exergy across arbitrary connected components."),
-    ("analyze_system_timeseries", "system-timeseries",
-     "Aggregate chronological system records supplied as interval quantities."),
-    ("analyze_material_balance", "material-balance",
-     "Account for mass, composition, and explicitly supplied chemical exergy."),
-    ("evaluate_technology_model", "technology-model",
-     "Evaluate a registered explicit-performance technology model."),
-    ("estimate_technology_intensity", "technology-intensity",
-     "Estimate process energy from a sourced mass-normalized pack prior."),
-    ("estimate_technology_performance", "technology-performance",
-     "Estimate energy output without silently assuming an exergy factor."),
+    (
+        "calculate_exergy",
+        "assessment",
+        "Assess a carrier, service, or technology with progressive-fidelity exergy accounting.",
+    ),
+    (
+        "assess_process",
+        "process-assessment",
+        "Run an integrated process exergy, impact, opportunity, and economic assessment.",
+    ),
+    (
+        "screen_impacts",
+        "impacts",
+        "Screen greenhouse gases and pollutant inventories with health context.",
+    ),
+    (
+        "estimate_public_health_benefits",
+        "health-benefits",
+        "Apply sourced EPA regional ranges for monetized outdoor-air health benefits.",
+    ),
+    (
+        "evaluate_project_economics",
+        "economics",
+        "Calculate project cash flow, payback, levelized costs, and abatement economics.",
+    ),
+    (
+        "analyze_system",
+        "system-analysis",
+        "Account for energy and exergy across arbitrary connected components.",
+    ),
+    (
+        "analyze_system_timeseries",
+        "system-timeseries",
+        "Aggregate chronological system records supplied as interval quantities.",
+    ),
+    (
+        "analyze_material_balance",
+        "material-balance",
+        "Account for mass, composition, and explicitly supplied chemical exergy.",
+    ),
+    (
+        "evaluate_technology_model",
+        "technology-model",
+        "Evaluate a registered explicit-performance technology model.",
+    ),
+    (
+        "estimate_technology_intensity",
+        "technology-intensity",
+        "Estimate process energy from a sourced mass-normalized pack prior.",
+    ),
+    (
+        "estimate_technology_performance",
+        "technology-performance",
+        "Estimate energy output without silently assuming an exergy factor.",
+    ),
 )
 
 
 def _recipe(workflow: str, inputs: Mapping[str, Any], mode: str) -> dict[str, Any]:
-    return {"schema_version": "1.0", "workflow": workflow, "mode": mode, "inputs": dict(inputs)}
+    return {
+        "schema_version": "1.0",
+        "workflow": workflow,
+        "mode": mode,
+        "inputs": dict(inputs),
+    }
 
 
 def _recipe_handler(workflow: str) -> Any:
@@ -80,7 +118,9 @@ def _recipe_handler(workflow: str) -> Any:
 def create_mcp_server() -> Server:
     """Create the MCP server without starting a transport."""
 
-    server = Server("exergy-imperative", version=LIBRARY_VERSION, instructions=INSTRUCTIONS)
+    server = Server(
+        "exergy-imperative", version=LIBRARY_VERSION, instructions=INSTRUCTIONS
+    )
     for name, workflow, description in _RECIPE_TOOLS:
         server.add_tool(
             name,
@@ -109,7 +149,9 @@ def create_mcp_server() -> Server:
             return error_response(exc, command="describe_workflow")
 
     @server.tool()
-    def search_capabilities(query: str, kind: str = "auto", limit: int = 10) -> dict[str, Any]:
+    def search_capabilities(
+        query: str, kind: str = "auto", limit: int = 10
+    ) -> dict[str, Any]:
         """Find applicable workflows, profiles, components, packs, and schemas."""
 
         try:
@@ -173,10 +215,14 @@ def create_mcp_server() -> Server:
     ) -> dict[str, Any]:
         """Validate an inline, bundled, or explicitly named local technology pack."""
 
-        return safe_run_recipe(_recipe("technology-pack-validation", {"pack": pack}, mode))
+        return safe_run_recipe(
+            _recipe("technology-pack-validation", {"pack": pack}, mode)
+        )
 
     @server.tool()
-    def generate_report(recipe: dict[str, Any], outputs: dict[str, str]) -> dict[str, Any]:
+    def generate_report(
+        recipe: dict[str, Any], outputs: dict[str, str]
+    ) -> dict[str, Any]:
         """Execute a recipe and write only the explicitly requested report paths."""
 
         payload = dict(recipe)
@@ -193,7 +239,9 @@ def create_mcp_server() -> Server:
                 "schema_version": "1.0",
                 "ok": True,
                 "category": category,
-                "profiles": [item.to_dict() for item in DEFAULT_REGISTRY.list(category)],
+                "profiles": [
+                    item.to_dict() for item in DEFAULT_REGISTRY.list(category)
+                ],
             }
         except Exception as exc:
             return error_response(exc, command="list_profiles")
@@ -202,7 +250,10 @@ def create_mcp_server() -> Server:
     def public_datasets() -> dict[str, Any]:
         """List opt-in public-data connectors, local adapters, and source terms."""
 
-        return {"schema_version": "1.0", "datasets": [item.to_dict() for item in list_datasets()]}
+        return {
+            "schema_version": "1.0",
+            "datasets": [item.to_dict() for item in list_datasets()],
+        }
 
     @server.tool()
     def technology_packs() -> dict[str, Any]:

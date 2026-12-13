@@ -485,6 +485,6 @@ dispersion, population exposure, dose-response relationships, or clinical risk.
 The library never assigns a universal monetary health cost: supply a locally
 appropriate damage-cost factor when that comparison is justified.
 
-The Python source is Apache-2.0 licensed. This guide and the bundled reference
+The Python source is MIT licensed. This guide and the bundled reference
 profiles remain CC BY 4.0; see the licensing and attribution details in
 [NOTICE](https://github.com/cdimurro/the-exergy-imperative/blob/main/NOTICE).

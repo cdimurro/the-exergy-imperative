@@ -8,11 +8,12 @@ contracts.
 
 ## Install
 
-The recipe and JSON CLI interfaces are included in the base package. Install
-the MCP extra only when an MCP host will use the library:
+The recipe, JSON CLI, and zero-dependency stdio MCP server (`exergy-mcp`) are
+all included in the base package. The `[mcp]` extra remains accepted for
+backward compatibility:
 
 ```bash
-python -m pip install "exergy-imperative[mcp]"
+python -m pip install exergy-imperative
 ```
 
 Add `data`, `reports`, or `properties` when Excel/Parquet readers, PDF reports,

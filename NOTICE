@@ -9,7 +9,7 @@ appropriate credit, link to the license, and indicate whether changes were
 made. Full license text:
 https://creativecommons.org/licenses/by/4.0/legalcode
 
-The Python source code is licensed separately under Apache-2.0 as stated in
+The Python source code is licensed separately under the MIT License as stated in
 LICENSE and pyproject.toml.
 
 Third-party numerical reference data and adapted descriptions retain their

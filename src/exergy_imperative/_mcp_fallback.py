@@ -19,8 +19,14 @@ from typing import Any, Callable, Mapping
 
 PROTOCOL_VERSION = "2024-11-05"
 _JSON_TYPES = {
-    str: "string", int: "integer", float: "number", bool: "boolean",
-    dict: "object", list: "array", tuple: "array", type(None): "null",
+    str: "string",
+    int: "integer",
+    float: "number",
+    bool: "boolean",
+    dict: "object",
+    list: "array",
+    tuple: "array",
+    type(None): "null",
 }
 
 
@@ -55,8 +61,11 @@ def _annotation_schema(annotation: Any) -> dict[str, Any]:
     origin, args = typing.get_origin(annotation), typing.get_args(annotation)
     if origin in (typing.Union, types.UnionType):
         variants = [item for item in args if item is not type(None)]
-        schema = _annotation_schema(variants[0]) if len(variants) == 1 else {
-            "anyOf": [_annotation_schema(item) for item in variants]}
+        schema = (
+            _annotation_schema(variants[0])
+            if len(variants) == 1
+            else {"anyOf": [_annotation_schema(item) for item in variants]}
+        )
         return {"anyOf": [schema, {"type": "null"}]} if type(None) in args else schema
     if origin in (list, tuple, set, frozenset):
         item = _annotation_schema(args[0]) if args else {}
@@ -89,7 +98,11 @@ def schema_for(handler: Callable[..., Any]) -> dict[str, Any]:
         elif isinstance(default, (str, int, float, bool, list, dict, type(None))):
             schema = {**schema, "default": default}
         properties[name] = schema
-    result: dict[str, Any] = {"type": "object", "properties": properties, "additionalProperties": False}
+    result: dict[str, Any] = {
+        "type": "object",
+        "properties": properties,
+        "additionalProperties": False,
+    }
     if required:
         result["required"] = required
     return result
@@ -103,9 +116,15 @@ def tool_result(payload: Any, *, is_error: bool = False) -> dict[str, Any]:
 class ToolSpec:
     __slots__ = ("name", "description", "input_schema", "handler", "annotations")
 
-    def __init__(self, name: str, handler: Callable[..., Any], *, description: str | None = None,
-                 input_schema: Mapping[str, Any] | None = None,
-                 annotations: Mapping[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        handler: Callable[..., Any],
+        *,
+        description: str | None = None,
+        input_schema: Mapping[str, Any] | None = None,
+        annotations: Mapping[str, Any] | None = None,
+    ) -> None:
         self.name = name
         self.handler = handler
         doc = (getattr(handler, "__doc__", "") or "").strip()
@@ -114,8 +133,11 @@ class ToolSpec:
         self.annotations = dict(annotations) if annotations else None
 
     def as_dict(self) -> dict[str, Any]:
-        entry: dict[str, Any] = {"name": self.name, "description": self.description,
-                                 "inputSchema": self.input_schema}
+        entry: dict[str, Any] = {
+            "name": self.name,
+            "description": self.description,
+            "inputSchema": self.input_schema,
+        }
         if self.annotations:
             entry["annotations"] = dict(self.annotations)
         return entry
@@ -128,10 +150,17 @@ class ToolSpec:
             if unexpected:
                 raise InvalidParams(
                     f"Unsupported arguments for '{self.name}': {unexpected}. "
-                    f"Supported arguments: {sorted(allowed)}.")
-            missing = [key for key in self.input_schema.get("required", ()) if key not in values]
+                    f"Supported arguments: {sorted(allowed)}."
+                )
+            missing = [
+                key
+                for key in self.input_schema.get("required", ())
+                if key not in values
+            ]
             if missing:
-                raise InvalidParams(f"Missing required arguments for '{self.name}': {missing}.")
+                raise InvalidParams(
+                    f"Missing required arguments for '{self.name}': {missing}."
+                )
         return values
 
 
@@ -139,23 +168,45 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, ToolSpec] = {}
 
-    def tool(self, handler: Callable[..., Any] | None = None, *, name: str | None = None,
-             description: str | None = None, input_schema: Mapping[str, Any] | None = None,
-             annotations: Mapping[str, Any] | None = None) -> Any:
+    def tool(
+        self,
+        handler: Callable[..., Any] | None = None,
+        *,
+        name: str | None = None,
+        description: str | None = None,
+        input_schema: Mapping[str, Any] | None = None,
+        annotations: Mapping[str, Any] | None = None,
+    ) -> Any:
         def register(fn: Callable[..., Any]) -> Callable[..., Any]:
-            self.add(name or fn.__name__, fn, description=description,
-                     input_schema=input_schema, annotations=annotations)
+            self.add(
+                name or fn.__name__,
+                fn,
+                description=description,
+                input_schema=input_schema,
+                annotations=annotations,
+            )
             return fn
 
         return register if handler is None else register(handler)
 
-    def add(self, name: str, handler: Callable[..., Any], *, description: str | None = None,
-            input_schema: Mapping[str, Any] | None = None,
-            annotations: Mapping[str, Any] | None = None) -> ToolSpec:
+    def add(
+        self,
+        name: str,
+        handler: Callable[..., Any],
+        *,
+        description: str | None = None,
+        input_schema: Mapping[str, Any] | None = None,
+        annotations: Mapping[str, Any] | None = None,
+    ) -> ToolSpec:
         if name in self._tools:
             raise ValueError(f"Duplicate MCP tool: {name}")
-        spec = ToolSpec(name, handler, description=description,
-                        input_schema=input_schema, annotations=annotations)
+        spec = ToolSpec(
+            name,
+            handler,
+            description=description,
+            input_schema=input_schema,
+            annotations=annotations,
+        )
         self._tools[name] = spec
         return spec
 
@@ -183,9 +234,15 @@ class ToolRegistry:
 
 
 class Server:
-    def __init__(self, name: str, *, version: str = "1.0.0", instructions: str | None = None,
-                 protocol_version: str = PROTOCOL_VERSION,
-                 capabilities: Mapping[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        name: str,
+        *,
+        version: str = "1.0.0",
+        instructions: str | None = None,
+        protocol_version: str = PROTOCOL_VERSION,
+        capabilities: Mapping[str, Any] | None = None,
+    ) -> None:
         self.name = name
         self.version = version
         self.instructions = instructions
@@ -196,7 +253,9 @@ class Server:
     def tool(self, handler: Callable[..., Any] | None = None, **options: Any) -> Any:
         return self.registry.tool(handler, **options)
 
-    def add_tool(self, name: str, handler: Callable[..., Any], **options: Any) -> ToolSpec:
+    def add_tool(
+        self, name: str, handler: Callable[..., Any], **options: Any
+    ) -> ToolSpec:
         return self.registry.add(name, handler, **options)
 
     def tool_names(self) -> list[str]:
@@ -212,8 +271,11 @@ class Server:
         try:
             result = self.dispatch(str(method), message.get("params") or {})
         except MCPError as exc:
-            return {"jsonrpc": "2.0", "id": request_id,
-                    "error": {"code": exc.code, "message": exc.message}}
+            return {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": {"code": exc.code, "message": exc.message},
+            }
         return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
     def dispatch(self, method: str, params: Any) -> Any:
@@ -238,7 +300,9 @@ class Server:
 
     def run(self, transport: str = "stdio") -> int:
         if transport != "stdio":
-            raise ValueError(f"Unsupported transport {transport!r}; this server speaks stdio.")
+            raise ValueError(
+                f"Unsupported transport {transport!r}; this server speaks stdio."
+            )
         return serve_stdio(self)
 
     def run_stdio(self, stdin: Any = None, stdout: Any = None) -> int:
@@ -278,23 +342,37 @@ def serve_stdio(server: Server, stdin: Any = None, stdout: Any = None) -> int:
         header_framed = stripped.lower().startswith(b"content-length:")
         request_id: Any = None
         try:
-            raw = in_stream.read(_read_content_length(in_stream, stripped)) if header_framed else stripped
-            message = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+            raw = (
+                in_stream.read(_read_content_length(in_stream, stripped))
+                if header_framed
+                else stripped
+            )
+            message = json.loads(
+                raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw
+            )
             if not isinstance(message, dict):
                 raise InvalidParams("JSON-RPC message must be an object")
             request_id = message.get("id")
             response = server.handle_message(message)
         except json.JSONDecodeError as exc:
-            response = {"jsonrpc": "2.0", "id": None,
-                        "error": {"code": -32700, "message": f"Invalid JSON: {exc.msg}"}}
+            response = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": f"Invalid JSON: {exc.msg}"},
+            }
         except MCPError as exc:
-            response = {"jsonrpc": "2.0", "id": request_id,
-                        "error": {"code": exc.code, "message": exc.message}}
+            response = {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "error": {"code": exc.code, "message": exc.message},
+            }
         if response is None:
             continue
         body = json.dumps(response, default=str).encode("utf-8")
         if header_framed:
-            out_stream.write(f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body)
+            out_stream.write(
+                f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body
+            )
         else:
             out_stream.write(body + b"\n")
         out_stream.flush()

@@ -149,8 +149,8 @@ informal prose.
 - Add focused tests for successful results, invalid inputs, serialization, and
   agent error recovery.
 - Update capability metadata and schemas when a workflow changes.
-- Test MCP behavior with the in-memory `mcp.Client`; do not open a port in unit
-  tests.
+- Test MCP behavior through the in-memory JSON-RPC `Server` (`handle_message`
+  and `run_stdio`); do not open a port in unit tests.
 - Keep the base package dependency-light. Optional data, report, property, and
   MCP dependencies belong in their extras.
 - Never add implicit network access or file writes to recipe dry-run or

@@ -167,7 +167,7 @@ from .ingestion import (
     write_mapping,
     write_records,
 )
-from .interop import from_quantity_quality, to_quantity_quality
+from .interop import from_exergy_ledger, from_quantity_quality, to_quantity_quality
 from .materials import (
     MATERIAL_BALANCE_SCHEMA_VERSION,
     SUPPORTED_MASS_UNITS,
@@ -365,7 +365,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.7.1"
+__version__ = "0.7.2"
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,
@@ -511,6 +511,7 @@ __all__ = [
     "export_xlsx_report",
     "fetch_nasa_power_temperature",
     "fetch_world_bank_indicators",
+    "from_exergy_ledger",
     "from_quantity_quality",
     "get_default_registry",
     "get_process_template",
