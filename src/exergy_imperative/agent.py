@@ -12,6 +12,8 @@ from typing import Any, Callable, Mapping, Sequence
 
 from .assessment import MissingInputError, assess
 from .balance import analyze_balance
+from .biosphere import assess_biosphere_impact, screen_restoration_option
+from .circularity import screen_material_circularity
 from .datasets import list_datasets
 from .economics import (
     TechnologyCostScenario,
@@ -30,6 +32,7 @@ from .ghg import assess_ghg_boundaries, assess_methane_project
 from .health import estimate_health_benefits, list_health_benefit_factors
 from .impacts import assess_impacts
 from .ingestion import MappingPlan, infer_mapping, normalize_records
+from .matching import optimize_exergy_matching
 from .materials import analyze_material_definition
 from .models import ExergyStream
 from .packs import (
@@ -62,7 +65,7 @@ from .validation import run_bundled_validation_suite
 from .weather import normalize_weather_performance
 
 AGENT_CONTRACT_VERSION = "1.0"
-LIBRARY_VERSION = "0.7.2"
+LIBRARY_VERSION = "0.8.0"
 RECIPE_MODES = ("execute", "dry-run", "validate-only")
 REPORT_OUTPUTS = ("json", "html", "pdf", "xlsx", "excel_directory")
 
@@ -1074,6 +1077,38 @@ WORKFLOW_SPECS: tuple[WorkflowSpec, ...] = (
         },
         "validation",
         aliases=("validate",),
+        output_formats=("json",),
+    ),
+    WorkflowSpec(
+        "exergy-matching",
+        "Rank supply options for one demand by destroyed exergy and generated entropy.",
+        lambda inputs: _call(optimize_exergy_matching, inputs),
+        _function_input_schema(optimize_exergy_matching),
+        aliases=("matching", "match-supply"),
+        output_formats=("json",),
+    ),
+    WorkflowSpec(
+        "material-circularity",
+        "Compare virgin refining with secondary recovery using separation and reduction exergy floors.",
+        lambda inputs: _call(screen_material_circularity, inputs),
+        _function_input_schema(screen_material_circularity),
+        aliases=("circularity", "material-recovery"),
+        output_formats=("json",),
+    ),
+    WorkflowSpec(
+        "biosphere-impact",
+        "Assess thermal, carbon, and land consequences in physical units without valuation.",
+        lambda inputs: _call(assess_biosphere_impact, inputs),
+        _function_input_schema(assess_biosphere_impact),
+        aliases=("biosphere", "ecological-impact"),
+        output_formats=("json",),
+    ),
+    WorkflowSpec(
+        "restoration-screening",
+        "Compare a restoration intervention's reversible floor with its empirical exergy demand.",
+        lambda inputs: _call(screen_restoration_option, inputs),
+        _function_input_schema(screen_restoration_option),
+        aliases=("restoration",),
         output_formats=("json",),
     ),
 )

@@ -25,6 +25,17 @@ from .agent import (
 )
 from .assessment import MissingInputError, assess
 from .balance import analyze_balance
+from .biosphere import (
+    BiosphereImpactResult,
+    RestorationScreeningResult,
+    assess_biosphere_impact,
+    screen_restoration_option,
+)
+from .circularity import (
+    MaterialCircularityResult,
+    screen_material_circularity,
+    separation_work_mwh_ex_per_t,
+)
 from .datasets import (
     DATASET_CATALOG,
     DatasetCatalogEntry,
@@ -167,7 +178,19 @@ from .ingestion import (
     write_mapping,
     write_records,
 )
-from .interop import from_exergy_ledger, from_quantity_quality, to_quantity_quality
+from .interop import (
+    from_exergy_ledger,
+    from_exergy_ledger_biosphere,
+    from_exergy_ledger_material,
+    from_quantity_quality,
+    to_quantity_quality,
+)
+from .matching import (
+    ExergyMatchingPlan,
+    MatchedOptionResult,
+    SupplyCandidate,
+    optimize_exergy_matching,
+)
 from .materials import (
     MATERIAL_BALANCE_SCHEMA_VERSION,
     SUPPORTED_MASS_UNITS,
@@ -365,7 +388,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.7.2"
+__version__ = "0.8.0"
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,
@@ -685,5 +708,18 @@ __all__ = [
     "TechnologyModelSpec",
     "analyze_material_definition",
     "analyze_material_system",
+    "assess_biosphere_impact",
+    "screen_restoration_option",
+    "screen_material_circularity",
+    "separation_work_mwh_ex_per_t",
+    "optimize_exergy_matching",
+    "from_exergy_ledger_material",
+    "from_exergy_ledger_biosphere",
+    "BiosphereImpactResult",
+    "RestorationScreeningResult",
+    "MaterialCircularityResult",
+    "ExergyMatchingPlan",
+    "MatchedOptionResult",
+    "SupplyCandidate",
     "evaluate_technology_model",
 ]
