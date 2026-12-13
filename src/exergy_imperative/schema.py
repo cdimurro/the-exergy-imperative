@@ -42,6 +42,7 @@ TECHNOLOGY_PERFORMANCE_RESULT_SCHEMA_ID = "https://github.com/cdimurro/the-exerg
 
 _SCHEMA_FILES = {
     "assessment": "assessment-result.schema.json",
+    "exergy-reference-assessment": "exergy_reference_assessment_v1.schema.json",
     "environmental": "environmental-result.schema.json",
     "health-benefit": "health-benefit-result.schema.json",
     "economic": "economic-result.schema.json",
@@ -52,6 +53,7 @@ _SCHEMA_FILES = {
     "weather-normalization": "weather-normalization-result.schema.json",
     "local-dataset-adapter": "local-dataset-adapter.schema.json",
     "engineering": "engineering-result.schema.json",
+    "waste-heat": "waste-heat-result.schema.json",
     "validation": "validation-result.schema.json",
     "validation-coverage": "validation-coverage.schema.json",
     "agent-recipe": "agent-recipe.schema.json",

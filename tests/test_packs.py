@@ -657,3 +657,224 @@ def _simple_system():
             },
         ],
     }
+
+
+def test_pack_refinement_retains_declared_model_maximum():
+    pack = {
+        "schema_version": "1.0",
+        "id": "bounded-yield",
+        "version": "1",
+        "license": "CC-BY-4.0",
+        "description": "Caller-declared bound",
+        "domains": ["tests"],
+        "sources": {
+            "caller": {
+                "title": "Caller record",
+                "license": "CC-BY-4.0",
+                "applicable_boundary": "Electricity to shaft work",
+            }
+        },
+        "technology_models": [
+            {
+                "id": "bounded-yield",
+                "label": "Bounded yield",
+                "performance_parameter": "yield",
+                "description": "Maximum product yield 0.8",
+                "maximum_performance": 0.8,
+            }
+        ],
+        "profiles": {
+            "technology": [
+                {
+                    "id": "yield-device",
+                    "model": "bounded-yield",
+                    "input_carrier": "electricity",
+                    "output_carrier": "shaft-work",
+                    "performance_parameter": "yield",
+                    "required_inputs": ["yield"],
+                    "source_id": "caller",
+                    "boundary": "Electricity to shaft work",
+                    "parameters": {},
+                }
+            ]
+        },
+    }
+    initial = xi.assess_with_pack(
+        pack, technology="yield-device", energy=5, performance=0.6
+    )
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        initial.refine(performance=0.9)
+    refined = initial.refine(performance=0.8)
+    assert refined.useful_energy.value == pytest.approx(4)
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        refined.refine(performance=0.9)
+
+
+def test_pack_refinement_keeps_explicit_registry_and_model_maximum():
+    payload = _custom_pack()
+    payload["technology_models"] = [
+        {
+            "id": "bounded-converter",
+            "label": "Bounded converter",
+            "performance_parameter": "efficiency",
+            "description": "Caller-declared efficiency maximum",
+            "maximum_performance": 0.8,
+        }
+    ]
+    payload["profiles"]["technology"][0]["model"] = "bounded-converter"
+    payload["profiles"]["technology"][0]["parameters"] = {}
+    payload["profiles"]["technology"][0]["required_inputs"] = ["efficiency"]
+    initial = xi.assess_with_pack(
+        payload, technology="test-converter", energy=100, performance=0.4
+    )
+    custom_registry = initial.request["registry"].with_payload(
+        {
+            "data_version": "synthetic-explicit-override",
+            "sources": {
+                "synthetic": {
+                    "title": "Synthetic caller carrier record",
+                    "license": "CC-BY-4.0",
+                    "applicable_boundary": "Caller-defined carrier screen",
+                }
+            },
+            "profiles": {
+                "carrier": [
+                    {
+                        "id": "electricity",
+                        "source_id": "synthetic",
+                        "parameters": {
+                            "exergy_factor": {
+                                "value": 0.5,
+                                "unit": "dimensionless",
+                                "confidence": "convention",
+                            }
+                        },
+                    }
+                ]
+            },
+        }
+    )
+
+    refined = initial.refine(registry=custom_registry, performance=0.45)
+    assert refined.input_exergy.value == pytest.approx(50)
+    assert refined.useful_energy.value == pytest.approx(45)
+    assert refined.registry_version == custom_registry.data_version
+    factor = refined.parameters["input_exergy_factor"]
+    assert factor.value == pytest.approx(0.5)
+    assert factor.source_id == "synthetic"
+    assert factor.source_version == custom_registry.data_version
+    assert refined.source_catalog["synthetic"]["title"] == (
+        "Synthetic caller carrier record"
+    )
+
+    repeated = refined.refine(performance=0.5)
+    assert repeated.input_exergy.value == pytest.approx(50)
+    assert repeated.useful_energy.value == pytest.approx(50)
+    assert repeated.parameters["input_exergy_factor"].source_id == "synthetic"
+    assert repeated.registry_version == custom_registry.data_version
+    with pytest.raises(ValueError, match="efficiency must not exceed 0.8"):
+        initial.refine(registry=custom_registry, performance=0.9)
+    with pytest.raises(ValueError, match="efficiency must not exceed 0.8"):
+        repeated.refine(performance=0.9)
+
+
+def test_pack_refinement_checks_registry_resolved_performance_against_model():
+    payload = _custom_pack()
+    payload["technology_models"] = [
+        {
+            "id": "bounded-yield",
+            "label": "Bounded yield",
+            "performance_parameter": "yield",
+            "description": "Caller-declared yield maximum",
+            "maximum_performance": 0.8,
+        }
+    ]
+    technology = payload["profiles"]["technology"][0]
+    technology["model"] = "bounded-yield"
+    technology["performance_parameter"] = "yield"
+    technology["parameters"] = {
+        "yield": {"value": 0.4, "unit": "dimensionless", "confidence": "convention"}
+    }
+    initial = xi.assess_with_pack(payload, technology="test-converter", energy=100)
+    assert initial.useful_energy.value == pytest.approx(40)
+
+    profile = initial.request["registry"].get("technology", "test-converter").to_dict()
+    profile["source_id"] = "synthetic"
+    profile["parameters"] = {
+        "yield": {"value": 0.9, "unit": "dimensionless", "confidence": "convention"}
+    }
+    invalid_registry = initial.request["registry"].with_payload(
+        {
+            "data_version": "synthetic-default-override",
+            "sources": {
+                "synthetic": {
+                    "title": "Synthetic caller profile record",
+                    "license": "CC-BY-4.0",
+                    "applicable_boundary": "Electricity to shaft work",
+                }
+            },
+            "profiles": {
+                "technology": [profile],
+                "carrier": [
+                    {
+                        "id": "electricity",
+                        "source_id": "synthetic",
+                        "parameters": {
+                            "exergy_factor": {
+                                "value": 0.95,
+                                "unit": "dimensionless",
+                                "confidence": "convention",
+                            }
+                        },
+                    }
+                ],
+            },
+        }
+    )
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        initial.refine(registry=invalid_registry)
+
+    profile["parameters"] = {
+        "yield": {"value": 0.7, "unit": "dimensionless", "confidence": "convention"}
+    }
+    valid_registry = invalid_registry.with_payload(
+        {"data_version": "valid-default-control", "profiles": {"technology": [profile]}}
+    )
+    refined = initial.refine(registry=valid_registry)
+    repeated = refined.refine()
+    for result in (refined, repeated):
+        assert result.useful_energy.value == pytest.approx(70)
+        assert result.input_exergy.value == pytest.approx(95)
+        assert result.parameters["yield"].source_id == "synthetic"
+        assert result.parameters["yield"].source_version == valid_registry.data_version
+        assert result.parameters["input_exergy_factor"].source_id == "synthetic"
+        assert result.registry_version == valid_registry.data_version
+        assert result.source_catalog["synthetic"]["title"] == (
+            "Synthetic caller profile record"
+        )
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        repeated.refine(registry=invalid_registry)
+    range_profile = dict(profile)
+    range_profile["parameters"] = {
+        "yield": {
+            "value": 0.7,
+            "low": 0.6,
+            "high": 0.9,
+            "unit": "dimensionless",
+            "confidence": "convention",
+        }
+    }
+    invalid_range_registry = valid_registry.with_payload(
+        {
+            "data_version": "invalid-range-control",
+            "profiles": {"technology": [range_profile]},
+        }
+    )
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        repeated.refine(registry=invalid_range_registry)
+    with pytest.raises(ValueError, match="yield must not exceed 0.8"):
+        initial.refine(registry=invalid_registry, performance=0.9)
+    explicit = initial.refine(registry=invalid_registry, performance=0.6)
+    assert explicit.useful_energy.value == pytest.approx(60)
+    assert explicit.input_exergy.value == pytest.approx(95)
+    assert explicit.refine().useful_energy.value == pytest.approx(60)

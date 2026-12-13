@@ -8,11 +8,12 @@ contracts.
 
 ## Install
 
-The recipe and JSON CLI interfaces are included in the base package. Install
-the MCP extra only when an MCP host will use the library:
+The recipe, JSON CLI, and zero-dependency stdio MCP server (`exergy-mcp`) are
+all included in the base package. The `[mcp]` extra remains accepted for
+backward compatibility:
 
 ```bash
-python -m pip install "exergy-imperative[mcp]"
+python -m pip install exergy-imperative
 ```
 
 Add `data`, `reports`, or `properties` when Excel/Parquet readers, PDF reports,
@@ -84,8 +85,10 @@ exergy run examples/agent_process_recipe.json --json
 
 Modes have strict behavior:
 
-- `validate-only` checks workflow names, fields, required inputs, JSON types,
-  enum values, output formats, and paths. It does not calculate or write.
+- `validate-only` checks workflow names, fields, required inputs, JSON types
+  (including dynamic object values), enum values, output formats, and paths.
+  It does not calculate or write. Numeric ranges and engineering constraints
+  are checked during `dry-run`; preflight is not full JSON Schema validation.
 - `dry-run` performs calculations so the agent can inspect selected profiles,
   assumptions, warnings, Fidelity Tier, and refinements. It never writes files.
 - `execute` performs the calculation and writes only the output paths explicitly

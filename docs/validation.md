@@ -34,7 +34,7 @@ qualified engineering review.
 
 ## Run and inspect the checks
 
-Run the 31 packaged scalar reference, analytic, conservation, and structural
+Run the 32 packaged scalar reference, analytic, conservation, and structural
 cases:
 
 ```bash

@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exergy-imperative"
-version = "0.7.1"
+version = "0.7.2"
 description = "Progressive exergy, emissions, public-health screening, and economic analysis with transparent defaults."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "tzdata>=2025.2; platform_system == 'Windows'",
 ]
-license = "Apache-2.0"
+license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 authors = [
   { name = "Exergy Lab" }
@@ -62,7 +62,7 @@ data = [
 ]
 properties = ["CoolProp>=7.0"]
 reports = ["reportlab>=4.0"]
-mcp = ["mcp>=2.0,<3"]
+mcp = []
 climate = ["cdsapi>=0.7.7"]
 dev = [
   "build>=1.2",
@@ -88,7 +88,6 @@ all = [
   "pyxlsb>=1.0.10",
   "CoolProp>=7.0",
   "reportlab>=4.0",
-  "mcp>=2.0,<3",
   "cdsapi>=0.7.7",
 ]
 

@@ -50,6 +50,11 @@ result = xi.match_waste_heat(
 )
 ```
 
+Each source retains the constant heat capacity declared by its original heat
+quantity and supply-to-minimum-outlet interval throughout sequential matches.
+The `waste-heat` discovery entry advertises the dedicated `waste-heat` result
+schema, including matches, totals, and remaining source and demand heat.
+
 The matcher is intentionally transparent and deterministic. It is not pinch
 optimization, a heat-exchanger network design, or a substitute for equipment
 and safety engineering.

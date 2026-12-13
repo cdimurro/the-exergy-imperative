@@ -79,8 +79,11 @@ result.parameters["cop"].applicability
 site_result = result.refine(cop=4.2)
 ```
 
-Supplying a pack never changes the global default registry. The same pack works
-through the CLI and recipe interfaces:
+Supplying a pack never changes the global default registry. Refinement keeps
+that pack's model limits for explicit and registry-resolved performance values,
+while preserving an explicit `registry` override and its carrier-source
+provenance, including on repeated refinement. The same pack works through the
+CLI and recipe interfaces:
 
 ```bash
 exergy assess --pack buildings --technology "ground-source heat pump" --cop 4.2
@@ -259,6 +262,11 @@ Boundary inputs have role `resource`, component-to-component flows have role
 inferred from source and target, but inconsistent roles are rejected. Internal
 flows cancel from the whole-system balance while remaining visible in component
 balances.
+
+Typed fuel units such as `MWh_LHV` select the same basis-specific carrier
+profile as `assess()`, for both flows and storage changes. Resolved records
+retain `original_unit` and, when declared, `basis`; `unit` is the common scale
+used by the system ledger. Unit scaling never converts between HHV and LHV.
 
 The result contains separate first-law energy accounting and exergy accounting.
 An unclosed energy residual is explicitly called *untracked energy*, never

@@ -256,6 +256,24 @@ class Registry:
             )
         return self._profiles[category][profile_id]
 
+    def resolve_carrier(self, carrier: str, basis: str | None = None) -> Profile:
+        """Select a carrier profile without substituting its fuel energy basis."""
+
+        profile = self.get("carrier", carrier)
+        if basis is None:
+            return profile
+        basis_key = basis.strip().upper()
+        if basis_key not in {"HHV", "LHV"}:
+            raise ValueError("basis must be HHV or LHV")
+        if profile.id in {"hydrogen-hhv", "hydrogen-lhv"}:
+            return self.get("carrier", f"hydrogen-{basis_key.lower()}")
+        if profile.id in {"natural-gas-hhv", "methane-lhv"}:
+            target = "natural-gas-hhv" if basis_key == "HHV" else "methane-lhv"
+            return self.get("carrier", target)
+        if profile.metadata.get("basis", "").upper() != basis_key:
+            raise ValueError(f"no {basis_key} profile is bundled for {profile.label}")
+        return profile
+
     def find(self, category: str, value: str | None) -> Profile | None:
         if value is None:
             return None

@@ -3,7 +3,7 @@
 [![CI](https://github.com/cdimurro/the-exergy-imperative/actions/workflows/ci.yml/badge.svg)](https://github.com/cdimurro/the-exergy-imperative/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/exergy-imperative.svg)](https://pypi.org/project/exergy-imperative/)
 [![Python](https://img.shields.io/pypi/pyversions/exergy-imperative.svg)](https://pypi.org/project/exergy-imperative/)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **A Python Library and Guide for analyzing exergy, emissions, health, and economics using the data that you already have.** Give it as little as an equipment
 name and a country; every default it fills in stays visible, sourced, and is replaceable with your own data or measurements.
@@ -15,9 +15,10 @@ record, then turn it into an auditable decision.**
 
 | Product | Use it when |
 |---|---|
-| **[Exergy Factor](https://exergyfactor.com)** | You need a free, no-install calculator for one or a few energy records. |
-| **[Quantity and Quality](https://github.com/cdimurro/quantity-and-quality)** | You need the canonical calculation kernel, CLI, schemas, API, or batch reporting standard. |
-| **The Exergy Imperative** | You need to turn utility or telemetry data into prioritized losses, emissions, public-health benefit screening, economics, and reports. |
+| **[Exergy Factor](https://exergyfactor.com)** | You need a free, no-install browser calculator, cost analyzer, and hosted API. |
+| **[Quantity and Quality](https://github.com/cdimurro/quantity-and-quality)** | You need the canonical `fx` calculation kernel, CLI, schemas, and keyless MCP server (`quantity-and-quality`). |
+| **[Exergy Ledger](https://github.com/cdimurro/exergy-ledger)** | You need the open glocal physical-state energy-quality database, SQLite views, Parquet exports, and MCP server (`exergy-ledger`). |
+| **The Exergy Imperative** | You need to turn utility, telemetry, or ledger data into prioritized losses, emissions, public-health benefit screening, economics, and reports (`exergy-imperative`). |
 
 ## Why this library
 
@@ -345,7 +346,7 @@ adapters.
 
 ## License and citation
 
-Code is [Apache-2.0](LICENSE). The guide, explanatory documentation, and
+Code is [MIT](LICENSE). The guide, explanatory documentation, and
 bundled profile data are CC BY 4.0; licensing details and third-party data
 attributions are in [NOTICE](NOTICE). To cite this project, reference *The
 Exergy Imperative* (Exergy Lab, 2026),

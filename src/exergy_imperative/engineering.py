@@ -585,7 +585,7 @@ def match_waste_heat(
     if not source_items or not demand_items:
         raise ValueError("at least one waste-heat source and heat demand are required")
     remaining_sources: dict[str, float] = {}
-    source_totals: dict[str, float] = {}
+    source_heat_capacities: dict[str, float] = {}
     source_temperatures: dict[str, float] = {}
     source_minimum_outlets: dict[str, float] = {}
     for item in source_items:
@@ -606,7 +606,9 @@ def match_waste_heat(
                 "source minimum outlet temperature must not be below the reference temperature"
             )
         remaining_sources[item.name] = heat
-        source_totals[item.name] = heat
+        source_heat_capacities[item.name] = heat / (
+            supply_temperature - minimum_outlet_temperature
+        )
         source_temperatures[item.name] = supply_temperature
         source_minimum_outlets[item.name] = minimum_outlet_temperature
     remaining_demands: dict[str, float] = {}
@@ -646,9 +648,7 @@ def match_waste_heat(
             )
             if current_source_temperature <= minimum_feasible_outlet:
                 continue
-            heat_per_degree_c = source_totals[source.name] / (
-                source_temperatures[source.name] - source_minimum_outlets[source.name]
-            )
+            heat_per_degree_c = source_heat_capacities[source.name]
             if heat_per_degree_c <= 0.0:
                 continue
             thermally_feasible_heat = heat_per_degree_c * (

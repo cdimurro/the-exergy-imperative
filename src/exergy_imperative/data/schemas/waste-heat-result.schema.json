@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cdimurro/the-exergy-imperative/schemas/waste-heat-result-v1.json",
+  "title": "Exergy Imperative waste-heat matching result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "model_id",
+    "matches",
+    "totals",
+    "unmatched_source_heat_mwh",
+    "unmet_demand_heat_mwh",
+    "minimum_approach_temperature_c",
+    "reference_temperature_c",
+    "sources",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "model_id": {
+      "const": "industrial.waste-heat-matching.v1"
+    },
+    "matches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "demand",
+          "heat_recovered_mwh",
+          "source_exergy_mwh",
+          "useful_exergy_mwh",
+          "quality_loss_mwh"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "demand": {
+            "type": "string"
+          },
+          "heat_recovered_mwh": {
+            "type": "number",
+            "minimum": 0
+          },
+          "source_exergy_mwh": {
+            "type": "number",
+            "minimum": 0
+          },
+          "useful_exergy_mwh": {
+            "type": "number",
+            "minimum": 0
+          },
+          "quality_loss_mwh": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "heat_recovered_mwh",
+        "source_exergy_mwh",
+        "useful_exergy_mwh",
+        "quality_loss_mwh"
+      ],
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "unmatched_source_heat_mwh": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "unmet_demand_heat_mwh": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "minimum_approach_temperature_c": {
+      "type": "number",
+      "minimum": 0
+    },
+    "reference_temperature_c": {
+      "type": "number"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.2 - 2026-12-13
+
+- Switch Python source license from Apache-2.0 to MIT to align with the rest of
+  the Exergy Lab stack (guide and bundled reference profiles remain CC BY 4.0).
+- Serve the stdio MCP server (`exergy-mcp`) over the shared zero-dependency
+  Exergy Lab stdlib JSON-RPC kit and make `[mcp]` a zero-dependency
+  compatibility extra with full in-memory JSON-RPC regression tests.
+- Add `from_exergy_ledger` interoperability adapter preserving scalar `fx`,
+  bounded intervals (`fx_low`/`fx_high`), open-ended upper bins
+  (`fx_high_open`), thermal states, fidelity tiers, and ledger provenance.
+
+- Preserve each waste-heat source's original constant heat capacity through
+  sequential matches; advertise a dedicated schema for the unchanged result.
+- Resolve typed HHV/LHV units consistently in connected-system flows and
+  storage changes, retaining the declared basis and original unit in results.
+- Keep caller technology-pack model limits active during assessment refinement,
+  including registry-resolved performance defaults, without replacing an
+  explicit registry or its carrier-source provenance.
+- Validate dynamic numeric object values in recipe preflight without calculations
+  or writes; document that engineering ranges still require dry-run.
+- Expose the reference-assessment schema through public discovery and correct
+  the documented scalar suite count to 32. No scientific constants changed.
+
 ## 0.7.1 - 2026-10-10
 
 - Add the dependency-free `assess_exergy_reference` reporting API and a packaged
