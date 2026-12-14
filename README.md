@@ -373,3 +373,5 @@ https://github.com/cdimurro/the-exergy-imperative.
 Published by **[Exergy Lab](https://exergy-lab.com)** — a platform for
 accelerating scientific discovery and technological innovation, purpose-built
 for energy and deep-tech industries. Free for anyone to use.
+
+<!-- mcp-name: io.github.cdimurro/exergy-imperative -->
