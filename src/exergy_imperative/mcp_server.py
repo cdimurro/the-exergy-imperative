@@ -20,18 +20,25 @@ from .agent import describe_workflow as describe_workflow_contract
 from .agent import list_capabilities as agent_capabilities
 from .agent import search_capabilities as search_agent_capabilities
 from .biosphere import assess_biosphere_impact as _assess_biosphere_impact
+from .biosphere import screen_restoration_option as _screen_restoration_option
 from .circularity import screen_material_circularity as _screen_material_circularity
 from .datasets import list_datasets
+from .economics import stranded_asset_value as _stranded_asset_value
+from .economics import stranded_cost_sensitivity as _stranded_cost_sensitivity
 from .health import list_health_benefit_factors
 from .matching import SupplyCandidate, optimize_exergy_matching
 from .packs import bundled_technology_pack_info, technology_pack_coverage
 from .registry import DEFAULT_REGISTRY
 
 INSTRUCTIONS = (
-    "Use these deterministic tools for exergy, emissions, public-health screening, "
-    "economic, engineering, data-normalization, and report workflows. Start with "
-    "capabilities or describe_workflow when input requirements are unclear. Use "
-    "validate-only before unfamiliar recipes and dry-run before requesting file outputs."
+    "Use these 18 deterministic tools for exergy matching, material circularity, "
+    "emissions, public-health screening, biosphere restoration, stranded capital, "
+    "project economics, and engineering workflows. Start with capabilities, "
+    "describe_workflow, or inspect_catalog when inputs or catalog factors are unclear; "
+    "use run_workflow for any workflow recipe (including system-timeseries, "
+    "technology-model, technology-intensity, technology-performance, normalize-records, "
+    "and technology-pack-validation). Prefer validate-only before unfamiliar recipes "
+    "and dry-run before requesting file outputs."
 )
 _RECIPE_SCHEMA = {
     "type": "object",
@@ -42,7 +49,8 @@ _RECIPE_SCHEMA = {
         "mode": {"type": "string", "default": "execute"},
     },
 }
-# name -> (workflow id, one-line description) for the uniform recipe tools.
+# name -> (workflow id, one-line description) for the primary recipe tools.
+# Secondary workflows remain available through run_workflow.
 _RECIPE_TOOLS: tuple[tuple[str, str, str], ...] = (
     (
         "calculate_exergy",
@@ -75,29 +83,9 @@ _RECIPE_TOOLS: tuple[tuple[str, str, str], ...] = (
         "Account for energy and exergy across arbitrary connected components.",
     ),
     (
-        "analyze_system_timeseries",
-        "system-timeseries",
-        "Aggregate chronological system records supplied as interval quantities.",
-    ),
-    (
         "analyze_material_balance",
         "material-balance",
         "Account for mass, composition, and explicitly supplied chemical exergy.",
-    ),
-    (
-        "evaluate_technology_model",
-        "technology-model",
-        "Evaluate a registered explicit-performance technology model.",
-    ),
-    (
-        "estimate_technology_intensity",
-        "technology-intensity",
-        "Estimate process energy from a sourced mass-normalized pack prior.",
-    ),
-    (
-        "estimate_technology_performance",
-        "technology-performance",
-        "Estimate energy output without silently assuming an exergy factor.",
     ),
 )
 
@@ -119,7 +107,7 @@ def _recipe_handler(workflow: str) -> Any:
 
 
 def create_mcp_server() -> Server:
-    """Create the MCP server without starting a transport."""
+    """Create the 18-tool MCP server without starting a transport."""
 
     server = Server(
         "exergy-imperative", version=LIBRARY_VERSION, instructions=INSTRUCTIONS
@@ -169,58 +157,71 @@ def create_mcp_server() -> Server:
         return safe_run_recipe(recipe, mode=mode)
 
     @server.tool()
-    def public_health_benefit_factors(
+    def inspect_catalog(
+        kind: str,
+        category: str | None = None,
+        pack: str | None = None,
         region: str | None = None,
         project_type: str | None = None,
         include_unavailable: bool = True,
     ) -> dict[str, Any]:
-        """List sourced EPA regional benefit ranges and unavailable combinations."""
+        """Inspect bundled profiles, public datasets, technology packs, pack coverage, or EPA health factors.
+
+        kind must be one of: profiles, datasets, technology_packs, pack_coverage, health_factors.
+        """
 
         try:
-            return {
-                "schema_version": "1.0",
-                "factors": [
-                    item.to_dict()
-                    for item in list_health_benefit_factors(
-                        region=region,
-                        project_type=project_type,
-                        include_unavailable=include_unavailable,
-                    )
-                ],
-            }
+            selected = kind.strip().lower()
+            if selected == "profiles":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "profiles",
+                    "category": category,
+                    "profiles": [
+                        item.to_dict() for item in DEFAULT_REGISTRY.list(category)
+                    ],
+                }
+            if selected == "datasets":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "datasets",
+                    "datasets": [item.to_dict() for item in list_datasets()],
+                }
+            if selected == "technology_packs":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "technology_packs",
+                    "packs": list(bundled_technology_pack_info()),
+                }
+            if selected == "pack_coverage":
+                if not pack:
+                    raise ValueError("pack is required when kind='pack_coverage'")
+                payload = dict(technology_pack_coverage(pack))
+                payload["kind"] = "pack_coverage"
+                return payload
+            if selected == "health_factors":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "health_factors",
+                    "factors": [
+                        item.to_dict()
+                        for item in list_health_benefit_factors(
+                            region=region,
+                            project_type=project_type,
+                            include_unavailable=include_unavailable,
+                        )
+                    ],
+                }
+            raise ValueError(
+                "kind must be one of: profiles, datasets, technology_packs, "
+                "pack_coverage, health_factors"
+            )
         except Exception as exc:
-            return error_response(exc, command="public_health_benefit_factors")
-
-    @server.tool()
-    def normalize_dataset(
-        records: list[dict[str, Any]],
-        mapping: dict[str, Any] | None = None,
-        required: list[str] | None = None,
-        timezone: str | None = None,
-        missing_policy: str | None = None,
-    ) -> dict[str, Any]:
-        """Infer or apply a mapping and normalize in-memory industrial records."""
-
-        inputs: dict[str, Any] = {"records": records, "include_records": True}
-        for key, value in (
-            ("mapping", mapping),
-            ("required", required),
-            ("timezone", timezone),
-            ("missing_policy", missing_policy),
-        ):
-            if value is not None:
-                inputs[key] = value
-        return safe_run_recipe(_recipe("normalize-records", inputs, "execute"))
-
-    @server.tool()
-    def validate_technology_pack(
-        pack: dict[str, Any] | str, mode: str = "execute"
-    ) -> dict[str, Any]:
-        """Validate an inline, bundled, or explicitly named local technology pack."""
-
-        return safe_run_recipe(
-            _recipe("technology-pack-validation", {"pack": pack}, mode)
-        )
+            return error_response(exc, command="inspect_catalog")
 
     @server.tool()
     def generate_report(
@@ -232,46 +233,6 @@ def create_mcp_server() -> Server:
         payload["outputs"] = dict(outputs)
         payload["mode"] = "execute"
         return safe_run_recipe(payload, mode="execute")
-
-    @server.tool()
-    def list_profiles(category: str | None = None) -> dict[str, Any]:
-        """List bundled carrier, service, technology, or reference profiles."""
-
-        try:
-            return {
-                "schema_version": "1.0",
-                "ok": True,
-                "category": category,
-                "profiles": [
-                    item.to_dict() for item in DEFAULT_REGISTRY.list(category)
-                ],
-            }
-        except Exception as exc:
-            return error_response(exc, command="list_profiles")
-
-    @server.tool()
-    def public_datasets() -> dict[str, Any]:
-        """List opt-in public-data connectors, local adapters, and source terms."""
-
-        return {
-            "schema_version": "1.0",
-            "datasets": [item.to_dict() for item in list_datasets()],
-        }
-
-    @server.tool()
-    def technology_packs() -> dict[str, Any]:
-        """List bundled data-only domain packs and their default policy."""
-
-        return {"schema_version": "1.0", "packs": list(bundled_technology_pack_info())}
-
-    @server.tool()
-    def technology_pack_default_coverage(pack: str) -> dict[str, Any]:
-        """Show which pack technologies have sourced defaults and which need inputs."""
-
-        try:
-            return technology_pack_coverage(pack)
-        except Exception as exc:
-            return error_response(exc, command="technology_pack_default_coverage")
 
     @server.tool()
     def optimize_exergy_matching_tool(
@@ -365,6 +326,80 @@ def create_mcp_server() -> Server:
             ).as_dict()
         except Exception as exc:
             return error_response(exc, command="assess_biosphere_impact")
+
+    @server.tool()
+    def screen_restoration_option_tool(
+        intervention_type: str,
+        target_quantity: float,
+        theoretical_min_mwh_ex_per_unit: float,
+        empirical_mwh_ex_per_unit: float,
+        unit_label: str,
+        capex_usd: float = 0.0,
+        opex_usd_per_yr: float = 0.0,
+        ambient_temp_c: float = 20.0,
+    ) -> dict[str, Any]:
+        """Screen Second-Law efficiency, entropy generation, and unit capex/opex of a restoration intervention."""
+
+        try:
+            return _screen_restoration_option(
+                intervention_type,
+                target_quantity,
+                theoretical_min_mwh_ex_per_unit=theoretical_min_mwh_ex_per_unit,
+                empirical_mwh_ex_per_unit=empirical_mwh_ex_per_unit,
+                unit_label=unit_label,
+                capex_usd=capex_usd,
+                opex_usd_per_yr=opex_usd_per_yr,
+                ambient_temp_c=ambient_temp_c,
+            ).as_dict()
+        except Exception as exc:
+            return error_response(exc, command="screen_restoration_option")
+
+    @server.tool()
+    def evaluate_stranded_asset_tool(
+        capital_cost: float,
+        commissioning_year: int,
+        planned_life_years: int,
+        retirement_year: int | None = None,
+        retirement_years: list[int] | None = None,
+        residual_value: float = 0.0,
+        recoverable_value: float = 0.0,
+        decommissioning_cost: float = 0.0,
+        currency: str = "USD",
+    ) -> dict[str, Any]:
+        """Quantify undepreciated book value and net stranded capital cost for one or more retirement years."""
+
+        try:
+            if retirement_years is not None:
+                cases = _stranded_cost_sensitivity(
+                    retirement_years,
+                    capital_cost=capital_cost,
+                    commissioning_year=commissioning_year,
+                    planned_life_years=planned_life_years,
+                    residual_value=residual_value,
+                    recoverable_value=recoverable_value,
+                    decommissioning_cost=decommissioning_cost,
+                    currency=currency,
+                )
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "cases": [case.to_dict() for case in cases],
+                }
+            if retirement_year is None:
+                raise ValueError("Provide either retirement_year or retirement_years.")
+            case = _stranded_asset_value(
+                capital_cost=capital_cost,
+                commissioning_year=commissioning_year,
+                retirement_year=retirement_year,
+                planned_life_years=planned_life_years,
+                residual_value=residual_value,
+                recoverable_value=recoverable_value,
+                decommissioning_cost=decommissioning_cost,
+                currency=currency,
+            )
+            return {"schema_version": "1.0", "ok": True, **case.to_dict()}
+        except Exception as exc:
+            return error_response(exc, command="evaluate_stranded_asset")
 
     return server
 

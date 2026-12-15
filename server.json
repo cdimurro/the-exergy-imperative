@@ -8,16 +8,24 @@
     "source": "github"
   },
   "websiteUrl": "https://exergyfactor.com",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "packages": [
     {
       "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
       "identifier": "exergy-imperative",
-      "version": "0.8.0",
+      "version": "0.9.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Run the stdio JSON-RPC MCP server."
+        }
+      ]
     }
   ]
 }

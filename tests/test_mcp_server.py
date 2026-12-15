@@ -1,8 +1,11 @@
 import io
 import json
+from pathlib import Path
 
 import pytest
 
+from exergy_imperative import __version__
+from exergy_imperative.cli import main as cli_main
 from exergy_imperative.mcp_server import create_mcp_server
 
 
@@ -21,39 +24,37 @@ def _call_tool(server, name: str, arguments: dict | None = None) -> dict:
     return json.loads(raw["content"][0]["text"])
 
 
-def test_mcp_server_discovers_and_calls_structured_tools():
+def test_mcp_server_discovers_exact_18_tools_and_calls_core_tools():
     server = create_mcp_server()
     init = _rpc(server, "initialize")
     assert init["serverInfo"]["name"] == "exergy-imperative"
+    assert init["serverInfo"]["version"] == __version__
     assert "tools" in init["capabilities"]
 
     listed = _rpc(server, "tools/list")
     tool_names = {tool["name"] for tool in listed["tools"]}
-    assert tool_names >= {
+    expected_tools = {
         "capabilities",
         "describe_workflow",
+        "search_capabilities",
         "run_workflow",
+        "inspect_catalog",
+        "generate_report",
         "calculate_exergy",
         "assess_process",
         "screen_impacts",
         "estimate_public_health_benefits",
-        "public_health_benefit_factors",
         "evaluate_project_economics",
-        "normalize_dataset",
-        "generate_report",
-        "list_profiles",
-        "public_datasets",
-        "search_capabilities",
         "analyze_system",
-        "analyze_system_timeseries",
         "analyze_material_balance",
-        "evaluate_technology_model",
-        "estimate_technology_performance",
-        "estimate_technology_intensity",
-        "validate_technology_pack",
-        "technology_pack_default_coverage",
-        "technology_packs",
+        "optimize_exergy_matching_tool",
+        "screen_material_circularity_tool",
+        "assess_biosphere_impact_tool",
+        "screen_restoration_option_tool",
+        "evaluate_stranded_asset_tool",
     }
+    assert len(listed["tools"]) == 18
+    assert tool_names == expected_tools
 
     result = _call_tool(
         server,
@@ -88,9 +89,14 @@ def test_mcp_server_discovers_and_calls_structured_tools():
 
     health_factors = _call_tool(
         server,
-        "public_health_benefit_factors",
-        {"region": "Texas", "include_unavailable": False},
+        "inspect_catalog",
+        {
+            "kind": "health_factors",
+            "region": "Texas",
+            "include_unavailable": False,
+        },
     )
+    assert health_factors["ok"] is True
     assert len(health_factors["factors"]) == 7
 
 
@@ -105,12 +111,22 @@ def test_mcp_tools_return_recoverable_domain_errors():
     assert result["error"]["code"] == "MISSING_ENERGY_BASIS"
 
 
-def test_mcp_normalization_and_explicit_report_artifacts(tmp_path):
+def test_mcp_normalization_via_run_workflow_and_report_artifacts(tmp_path):
     server = create_mcp_server()
     normalized = _call_tool(
         server,
-        "normalize_dataset",
-        {"records": [{"Energy (kWh)": 1000, "Fuel": "natural gas"}]},
+        "run_workflow",
+        {
+            "recipe": {
+                "schema_version": "1.0",
+                "workflow": "normalize-records",
+                "inputs": {
+                    "records": [{"Energy (kWh)": 1000, "Fuel": "natural gas"}],
+                    "include_records": True,
+                },
+            },
+            "mode": "execute",
+        },
     )
     assert normalized["ok"] is True
     assert normalized["result"]["records"][0]["energy"] == 1
@@ -132,25 +148,38 @@ def test_mcp_normalization_and_explicit_report_artifacts(tmp_path):
     assert output.exists()
 
 
-def test_mcp_capabilities_and_catalogs_are_machine_readable():
+def test_mcp_capabilities_and_inspect_catalog_are_machine_readable():
     server = create_mcp_server()
     capabilities = _call_tool(server, "capabilities")
     assert capabilities["contract"] == "exergy-agent-capabilities"
     assert capabilities["workflows"]
 
-    datasets = _call_tool(server, "public_datasets")
+    profiles = _call_tool(
+        server, "inspect_catalog", {"kind": "profiles", "category": "carrier"}
+    )
+    assert profiles["ok"] is True
+    assert profiles["profiles"]
+
+    datasets = _call_tool(server, "inspect_catalog", {"kind": "datasets"})
     tool_ids = {item["id"] for item in datasets["datasets"]}
     assert tool_ids >= {"world-bank-wdi", "era5-land", "edgar", "egrid"}
 
-    packs = _call_tool(server, "technology_packs")
+    packs = _call_tool(server, "inspect_catalog", {"kind": "technology_packs"})
     assert {item["id"] for item in packs["packs"]} >= {
         "buildings",
         "oil-gas",
         "power",
     }
 
+    coverage = _call_tool(
+        server,
+        "inspect_catalog",
+        {"kind": "pack_coverage", "pack": "emerging-energy"},
+    )
+    assert coverage["automatic_estimate_count"] == 15
 
-def test_mcp_system_and_pack_tools_use_in_memory_contracts():
+
+def test_mcp_system_material_restoration_and_stranded_asset_tools():
     server = create_mcp_server()
     system = _call_tool(
         server,
@@ -187,22 +216,31 @@ def test_mcp_system_and_pack_tools_use_in_memory_contracts():
     assert system["ok"] is True
     assert system["result"]["exergy"]["exergetic_efficiency"] == pytest.approx(0.8)
 
-    pack = _call_tool(server, "validate_technology_pack", {"pack": "buildings"})
-    assert pack["result"]["valid"] is True
-
-    coverage = _call_tool(
-        server, "technology_pack_default_coverage", {"pack": "emerging-energy"}
+    pack = _call_tool(
+        server,
+        "run_workflow",
+        {
+            "recipe": {
+                "schema_version": "1.0",
+                "workflow": "technology-pack-validation",
+                "inputs": {"pack": "buildings"},
+            }
+        },
     )
-    assert coverage["automatic_estimate_count"] == 15
+    assert pack["result"]["valid"] is True
 
     performance = _call_tool(
         server,
-        "estimate_technology_performance",
+        "run_workflow",
         {
-            "inputs": {
-                "pack": "power",
-                "technology": "wind-turbine",
-                "input_energy": 100,
+            "recipe": {
+                "schema_version": "1.0",
+                "workflow": "technology-performance",
+                "inputs": {
+                    "pack": "power",
+                    "technology": "wind-turbine",
+                    "input_energy": 100,
+                },
             }
         },
     )
@@ -210,12 +248,16 @@ def test_mcp_system_and_pack_tools_use_in_memory_contracts():
 
     intensity = _call_tool(
         server,
-        "estimate_technology_intensity",
+        "run_workflow",
         {
-            "inputs": {
-                "pack": "advanced-materials",
-                "technology": "electric-arc-furnace-melting",
-                "output_mass": 100,
+            "recipe": {
+                "schema_version": "1.0",
+                "workflow": "technology-intensity",
+                "inputs": {
+                    "pack": "advanced-materials",
+                    "technology": "electric-arc-furnace-melting",
+                    "output_mass": 100,
+                },
             }
         },
     )
@@ -238,8 +280,52 @@ def test_mcp_system_and_pack_tools_use_in_memory_contracts():
     assert materials["ok"] is True
     assert materials["result"]["balance"]["residual_mass"] == 0
 
+    restoration = _call_tool(
+        server,
+        "screen_restoration_option_tool",
+        {
+            "intervention_type": "direct_air_capture",
+            "target_quantity": 1000.0,
+            "theoretical_min_mwh_ex_per_unit": 0.125,
+            "empirical_mwh_ex_per_unit": 1.75,
+            "unit_label": "tCO2",
+            "capex_usd": 600_000.0,
+            "opex_usd_per_yr": 80_000.0,
+        },
+    )
+    assert restoration["second_law_efficiency"] == pytest.approx(0.125 / 1.75)
+    assert restoration["exergy_destroyed_mwh_ex"] > 0
 
-def test_mcp_stdio_roundtrip_and_unknown_tool_error():
+    stranded = _call_tool(
+        server,
+        "evaluate_stranded_asset_tool",
+        {
+            "capital_cost": 10_000_000.0,
+            "commissioning_year": 2020,
+            "retirement_year": 2030,
+            "planned_life_years": 20,
+            "decommissioning_cost": 500_000.0,
+        },
+    )
+    assert stranded["ok"] is True
+    assert stranded["undepreciated_value"] == pytest.approx(5_000_000.0)
+    assert stranded["net_stranded_cost"] == pytest.approx(5_500_000.0)
+
+    sensitivity = _call_tool(
+        server,
+        "evaluate_stranded_asset_tool",
+        {
+            "capital_cost": 10_000_000.0,
+            "commissioning_year": 2020,
+            "planned_life_years": 20,
+            "retirement_years": [2025, 2030, 2035],
+        },
+    )
+    assert sensitivity["ok"] is True
+    assert len(sensitivity["cases"]) == 3
+
+
+def test_mcp_stdio_roundtrip_unknown_tool_cli_mcp_and_server_json(monkeypatch):
     server = create_mcp_server()
     messages = [
         {"jsonrpc": "2.0", "id": 1, "method": "ping"},
@@ -259,3 +345,26 @@ def test_mcp_stdio_roundtrip_and_unknown_tool_error():
     assert lines[0] == {"jsonrpc": "2.0", "id": 1, "result": {}}
     assert lines[1]["id"] == 2
     assert lines[1]["error"]["code"] == -32601
+
+    from exergy_imperative import mcp_server
+
+    called: dict[str, object] = {}
+
+    def _fake_mcp_main(argv=None):
+        called["argv"] = list(argv or [])
+        return 0
+
+    monkeypatch.setattr(mcp_server, "main", _fake_mcp_main)
+    assert cli_main(["mcp"]) == 0
+    assert called["argv"] == ["--transport", "stdio"]
+
+    manifest = json.loads(
+        (Path(__file__).resolve().parents[1] / "server.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert manifest["version"] == __version__
+    pkg = manifest["packages"][0]
+    assert pkg["version"] == __version__
+    assert pkg["runtimeHint"] == "uvx"
+    assert pkg["packageArguments"][0]["value"] == "mcp"

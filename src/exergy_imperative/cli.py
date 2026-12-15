@@ -246,7 +246,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON and structured JSON errors",
     )
     parser.add_argument(
-        "--version", action="version", version="exergy-imperative 0.8.0"
+        "--version", action="version", version="exergy-imperative 0.9.0"
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -710,6 +710,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     validate_parser.add_argument("--sheet", default=0)
     validate_parser.add_argument("--header-row", type=int, default=1)
+
+    mcp_parser = commands.add_parser(
+        "mcp", help="Run the zero-dependency stdio JSON-RPC MCP server"
+    )
+    mcp_parser.add_argument("--transport", choices=("stdio",), default="stdio")
+
     for command_parser in commands.choices.values():
         if not any(
             "--json" in action.option_strings for action in command_parser._actions
@@ -733,6 +739,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not hasattr(args, "as_json"):
         args.as_json = False
     try:
+        if args.command == "mcp":
+            from .mcp_server import main as mcp_main
+
+            return int(mcp_main(["--transport", args.transport]))
         if args.command == "run":
             recipe = json.loads(args.input.read_text(encoding="utf-8"))
             mode = (
