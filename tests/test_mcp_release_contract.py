@@ -188,7 +188,7 @@ def test_stdio_negotiates_text_and_structured_errors(protocol):
         json.loads(line)["result"] for line in stdout.getvalue().splitlines()
     )
     assert init["protocolVersion"] == protocol
-    assert init["serverInfo"]["version"] == "0.11.2rc1"
+    assert init["serverInfo"]["version"] == "0.11.2"
     advertised = listing["tools"]
     assert len(advertised) == 18
     for tool in advertised:
