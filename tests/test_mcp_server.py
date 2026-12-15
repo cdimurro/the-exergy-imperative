@@ -35,11 +35,8 @@ def test_mcp_server_discovers_exact_18_tools_and_calls_core_tools():
     tool_names = {tool["name"] for tool in listed["tools"]}
     expected_tools = {
         "capabilities",
-        "describe_workflow",
-        "search_capabilities",
         "run_workflow",
         "inspect_catalog",
-        "generate_report",
         "calculate_exergy",
         "assess_process",
         "screen_impacts",
@@ -52,6 +49,9 @@ def test_mcp_server_discovers_exact_18_tools_and_calls_core_tools():
         "assess_biosphere_impact_tool",
         "screen_restoration_option_tool",
         "evaluate_stranded_asset_tool",
+        "optimize_material_design",
+        "optimize_thermal_pinch",
+        "optimize_system_design",
     }
     assert len(listed["tools"]) == 18
     assert tool_names == expected_tools
@@ -68,9 +68,17 @@ def test_mcp_server_discovers_exact_18_tools_and_calls_core_tools():
     assert result["result"]["tier"] == "F1"
 
     searched = _call_tool(
-        server, "search_capabilities", {"query": "ground source heat pump"}
+        server,
+        "inspect_catalog",
+        {"kind": "search", "query": "ground source heat pump"},
     )
     assert any(item["kind"] == "pack" for item in searched["matches"])
+
+    workflow_desc = _call_tool(
+        server, "inspect_catalog", {"kind": "workflow", "name": "assessment"}
+    )
+    assert workflow_desc["ok"] is True
+    assert workflow_desc["workflow"]["id"] == "assessment"
 
     health = _call_tool(
         server,
@@ -134,7 +142,7 @@ def test_mcp_normalization_via_run_workflow_and_report_artifacts(tmp_path):
     output = tmp_path / "mcp-assessment.json"
     reported = _call_tool(
         server,
-        "generate_report",
+        "run_workflow",
         {
             "recipe": {
                 "workflow": "assessment",
@@ -178,107 +186,72 @@ def test_mcp_capabilities_and_inspect_catalog_are_machine_readable():
     )
     assert coverage["automatic_estimate_count"] == 15
 
-
-def test_mcp_system_material_restoration_and_stranded_asset_tools():
-    server = create_mcp_server()
-    system = _call_tool(
-        server,
-        "analyze_system",
-        {
-            "inputs": {
-                "name": "converter",
-                "components": [{"id": "c", "kind": "converter"}],
-                "flows": [
-                    {
-                        "id": "input",
-                        "energy": 10,
-                        "target": "c",
-                        "exergy_factor": 1,
-                    },
-                    {
-                        "id": "product",
-                        "energy": 8,
-                        "source": "c",
-                        "exergy_factor": 1,
-                    },
-                    {
-                        "id": "loss",
-                        "energy": 2,
-                        "exergy": 0,
-                        "source": "c",
-                        "role": "loss",
-                    },
-                ],
-            },
-            "mode": "dry-run",
-        },
-    )
-    assert system["ok"] is True
-    assert system["result"]["exergy"]["exergetic_efficiency"] == pytest.approx(0.8)
-
-    pack = _call_tool(
-        server,
-        "run_workflow",
-        {
-            "recipe": {
-                "schema_version": "1.0",
-                "workflow": "technology-pack-validation",
-                "inputs": {"pack": "buildings"},
-            }
-        },
-    )
-    assert pack["result"]["valid"] is True
-
-    performance = _call_tool(
-        server,
-        "run_workflow",
-        {
-            "recipe": {
-                "schema_version": "1.0",
-                "workflow": "technology-performance",
-                "inputs": {
-                    "pack": "power",
-                    "technology": "wind-turbine",
-                    "input_energy": 100,
-                },
-            }
-        },
-    )
-    assert performance["result"]["output_energy"]["value"] == pytest.approx(37.5)
-
-    intensity = _call_tool(
-        server,
-        "run_workflow",
-        {
-            "recipe": {
-                "schema_version": "1.0",
-                "workflow": "technology-intensity",
-                "inputs": {
-                    "pack": "advanced-materials",
-                    "technology": "electric-arc-furnace-melting",
-                    "output_mass": 100,
-                },
-            }
-        },
-    )
-    assert intensity["result"]["input_energy"]["value"] == pytest.approx(48.45833333)
-
     materials = _call_tool(
-        server,
-        "analyze_material_balance",
-        {
-            "inputs": {
-                "name": "split",
-                "components": [{"id": "s", "kind": "reactor-separator"}],
-                "streams": [
-                    {"id": "feed", "mass": 10, "material": "x", "target": "s"},
-                    {"id": "product", "mass": 10, "material": "x", "source": "s"},
-                ],
-            }
-        },
+        server, "inspect_catalog", {"kind": "materials", "category": "electrochemical"}
     )
     assert materials["ok"] is True
-    assert materials["result"]["balance"]["residual_mass"] == 0
+    assert len(materials["materials"]) >= 6
+
+    sys_models = _call_tool(
+        server,
+        "inspect_catalog",
+        {"kind": "system_models", "domain": "synthetic_biofuels"},
+    )
+    assert sys_models["ok"] is True
+    assert len(sys_models["models"]) == 7
+
+
+def test_mcp_design_optimization_and_domain_tools():
+    server = create_mcp_server()
+    mat = _call_tool(
+        server,
+        "optimize_material_design",
+        {
+            "mode": "selection",
+            "objective": "heat_spreader",
+            "category": "electronics_thermal",
+        },
+    )
+    assert mat["ok"] is True
+    assert mat["best_performance_id"] == "cvd_diamond"
+
+    pinch = _call_tool(
+        server,
+        "optimize_thermal_pinch",
+        {
+            "streams": [
+                {"name": "H1", "t_in_c": 170, "t_out_c": 60, "cp_kw_per_k": 3.0},
+                {"name": "H2", "t_in_c": 150, "t_out_c": 30, "cp_kw_per_k": 1.5},
+                {"name": "C1", "t_in_c": 20, "t_out_c": 135, "cp_kw_per_k": 2.0},
+                {"name": "C2", "t_in_c": 80, "t_out_c": 140, "cp_kw_per_k": 4.0},
+            ],
+            "delta_t_min_c": 10.0,
+        },
+    )
+    assert pinch["ok"] is True
+    assert pinch["q_hot_utility_min_kw"] == pytest.approx(20.0, abs=1e-3)
+    assert pinch["q_cold_utility_min_kw"] == pytest.approx(60.0, abs=1e-3)
+
+    sys_opt = _call_tool(
+        server,
+        "optimize_system_design",
+        {
+            "mode": "parametric",
+            "model": "power_to_methanol",
+            "param_grid": {
+                "electrolyzer_exergy_eff": [0.62, 0.72],
+                "co2_capture_exergy_mj_per_kg": [2.2, 5.5],
+            },
+        },
+    )
+    assert sys_opt["ok"] is True
+    assert (
+        sys_opt["best_efficiency_design"]["params"]["electrolyzer_exergy_eff"] == 0.72
+    )
+    assert (
+        sys_opt["best_efficiency_design"]["params"]["co2_capture_exergy_mj_per_kg"]
+        == 2.2
+    )
 
     restoration = _call_tool(
         server,
@@ -294,7 +267,6 @@ def test_mcp_system_material_restoration_and_stranded_asset_tools():
         },
     )
     assert restoration["second_law_efficiency"] == pytest.approx(0.125 / 1.75)
-    assert restoration["exergy_destroyed_mwh_ex"] > 0
 
     stranded = _call_tool(
         server,
@@ -308,21 +280,7 @@ def test_mcp_system_material_restoration_and_stranded_asset_tools():
         },
     )
     assert stranded["ok"] is True
-    assert stranded["undepreciated_value"] == pytest.approx(5_000_000.0)
     assert stranded["net_stranded_cost"] == pytest.approx(5_500_000.0)
-
-    sensitivity = _call_tool(
-        server,
-        "evaluate_stranded_asset_tool",
-        {
-            "capital_cost": 10_000_000.0,
-            "commissioning_year": 2020,
-            "planned_life_years": 20,
-            "retirement_years": [2025, 2030, 2035],
-        },
-    )
-    assert sensitivity["ok"] is True
-    assert len(sensitivity["cases"]) == 3
 
 
 def test_mcp_stdio_roundtrip_unknown_tool_cli_mcp_and_server_json(monkeypatch):

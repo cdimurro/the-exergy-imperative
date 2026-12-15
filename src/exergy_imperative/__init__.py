@@ -191,6 +191,14 @@ from .matching import (
     SupplyCandidate,
     optimize_exergy_matching,
 )
+from .material_catalog import (
+    MATERIAL_CATALOG,
+    MaterialRecord,
+    get_material,
+    list_material_catalog,
+    material_categories,
+)
+from .material_design import ASHBY_OBJECTIVES, optimize_material_design
 from .materials import (
     MATERIAL_BALANCE_SCHEMA_VERSION,
     SUPPORTED_MASS_UNITS,
@@ -235,6 +243,7 @@ from .packs import (
     validate_technology_pack,
     write_technology_pack_template,
 )
+from .pinch import PinchStream, optimize_thermal_pinch
 from .preprocess import (
     canonicalize_record,
     enrich_csv,
@@ -314,6 +323,11 @@ from .schema import (
     load_bundled_profiles,
     load_schema,
 )
+from .system_design import (
+    ALL_SYSTEM_MODELS,
+    list_system_design_models,
+    optimize_system_design,
+)
 from .systems import (
     SYSTEM_COMPONENT_KINDS,
     SYSTEM_FLOW_ROLES,
@@ -388,7 +402,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.9.0"
+__version__ = "0.10.0"
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,
@@ -722,4 +736,16 @@ __all__ = [
     "MatchedOptionResult",
     "SupplyCandidate",
     "evaluate_technology_model",
+    "MATERIAL_CATALOG",
+    "MaterialRecord",
+    "get_material",
+    "list_material_catalog",
+    "material_categories",
+    "ASHBY_OBJECTIVES",
+    "optimize_material_design",
+    "PinchStream",
+    "optimize_thermal_pinch",
+    "ALL_SYSTEM_MODELS",
+    "list_system_design_models",
+    "optimize_system_design",
 ]

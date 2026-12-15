@@ -27,18 +27,27 @@ from .economics import stranded_asset_value as _stranded_asset_value
 from .economics import stranded_cost_sensitivity as _stranded_cost_sensitivity
 from .health import list_health_benefit_factors
 from .matching import SupplyCandidate, optimize_exergy_matching
+from .material_catalog import list_material_catalog
+from .material_design import optimize_material_design as _optimize_material_design
 from .packs import bundled_technology_pack_info, technology_pack_coverage
+from .pinch import optimize_thermal_pinch as _optimize_thermal_pinch
 from .registry import DEFAULT_REGISTRY
+from .system_design import (
+    list_system_design_models,
+)
+from .system_design import (
+    optimize_system_design as _optimize_system_design,
+)
 
 INSTRUCTIONS = (
-    "Use these 18 deterministic tools for exergy matching, material circularity, "
-    "emissions, public-health screening, biosphere restoration, stranded capital, "
-    "project economics, and engineering workflows. Start with capabilities, "
-    "describe_workflow, or inspect_catalog when inputs or catalog factors are unclear; "
-    "use run_workflow for any workflow recipe (including system-timeseries, "
-    "technology-model, technology-intensity, technology-performance, normalize-records, "
-    "and technology-pack-validation). Prefer validate-only before unfamiliar recipes "
-    "and dry-run before requesting file outputs."
+    "Use these 18 deterministic scientific engineering tools for material design "
+    "(Ashby/composite/thermal-stack Pareto optimization), Linnhoff thermal pinch "
+    "analysis, parametric system/cycle/electrochemical/synfuel/biofuel design "
+    "optimization, exergy matching, circularity, biosphere restoration, stranded "
+    "capital, emissions, public-health screening, and project economics. Use "
+    "inspect_catalog (kind=profiles|datasets|technology_packs|pack_coverage|"
+    "health_factors|materials|system_models|workflow|search) and capabilities for "
+    "discovery, and run_workflow (with optional outputs) for recipes and reports."
 )
 _RECIPE_SCHEMA = {
     "type": "object",
@@ -49,8 +58,6 @@ _RECIPE_SCHEMA = {
         "mode": {"type": "string", "default": "execute"},
     },
 }
-# name -> (workflow id, one-line description) for the primary recipe tools.
-# Secondary workflows remain available through run_workflow.
 _RECIPE_TOOLS: tuple[tuple[str, str, str], ...] = (
     (
         "calculate_exergy",
@@ -127,34 +134,20 @@ def create_mcp_server() -> Server:
         return agent_capabilities()
 
     @server.tool()
-    def describe_workflow(name: str) -> dict[str, Any]:
-        """Describe one workflow's accepted inputs, defaults, and outputs."""
-
-        try:
-            return {
-                "schema_version": "1.0",
-                "ok": True,
-                "workflow": describe_workflow_contract(name),
-            }
-        except Exception as exc:
-            return error_response(exc, command="describe_workflow")
-
-    @server.tool()
-    def search_capabilities(
-        query: str, kind: str = "auto", limit: int = 10
+    def run_workflow(
+        recipe: dict[str, Any],
+        mode: str | None = None,
+        outputs: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Find applicable workflows, profiles, components, packs, and schemas."""
+        """Run any stable exergy-imperative recipe (or write requested report outputs)."""
 
-        try:
-            return search_agent_capabilities(query, kind=kind, limit=limit)
-        except Exception as exc:
-            return error_response(exc, command="search_capabilities")
-
-    @server.tool()
-    def run_workflow(recipe: dict[str, Any], mode: str | None = None) -> dict[str, Any]:
-        """Run any stable exergy-imperative recipe in execute, dry-run, or validate-only mode."""
-
-        return safe_run_recipe(recipe, mode=mode)
+        payload = dict(recipe)
+        effective_mode = mode
+        if outputs is not None:
+            payload["outputs"] = dict(outputs)
+            if effective_mode is None:
+                effective_mode = "execute"
+        return safe_run_recipe(payload, mode=effective_mode)
 
     @server.tool()
     def inspect_catalog(
@@ -164,10 +157,16 @@ def create_mcp_server() -> Server:
         region: str | None = None,
         project_type: str | None = None,
         include_unavailable: bool = True,
+        name: str | None = None,
+        query: str | None = None,
+        search_kind: str = "auto",
+        domain: str | None = None,
+        limit: int = 10,
     ) -> dict[str, Any]:
-        """Inspect bundled profiles, public datasets, technology packs, pack coverage, or EPA health factors.
+        """Inspect bundled catalogs, materials, system models, workflow contracts, or search capabilities.
 
-        kind must be one of: profiles, datasets, technology_packs, pack_coverage, health_factors.
+        kind must be one of: profiles, datasets, technology_packs, pack_coverage,
+        health_factors, materials, system_models, workflow, search.
         """
 
         try:
@@ -216,23 +215,45 @@ def create_mcp_server() -> Server:
                         )
                     ],
                 }
+            if selected == "materials":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "materials",
+                    "category": category,
+                    "materials": list_material_catalog(category=category),
+                }
+            if selected == "system_models":
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "system_models",
+                    "domain": domain,
+                    "models": list_system_design_models(domain=domain),
+                }
+            if selected == "workflow":
+                if not name:
+                    raise ValueError("name is required when kind='workflow'")
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "workflow",
+                    "workflow": describe_workflow_contract(name),
+                }
+            if selected == "search":
+                if not query:
+                    raise ValueError("query is required when kind='search'")
+                payload = dict(
+                    search_agent_capabilities(query, kind=search_kind, limit=limit)
+                )
+                payload["kind"] = "search"
+                return payload
             raise ValueError(
                 "kind must be one of: profiles, datasets, technology_packs, "
-                "pack_coverage, health_factors"
+                "pack_coverage, health_factors, materials, system_models, workflow, search"
             )
         except Exception as exc:
             return error_response(exc, command="inspect_catalog")
-
-    @server.tool()
-    def generate_report(
-        recipe: dict[str, Any], outputs: dict[str, str]
-    ) -> dict[str, Any]:
-        """Execute a recipe and write only the explicitly requested report paths."""
-
-        payload = dict(recipe)
-        payload["outputs"] = dict(outputs)
-        payload["mode"] = "execute"
-        return safe_run_recipe(payload, mode="execute")
 
     @server.tool()
     def optimize_exergy_matching_tool(
@@ -243,10 +264,7 @@ def create_mcp_server() -> Server:
         ambient_temp_c: float = 20.0,
         baseline_name: str | None = None,
     ) -> dict[str, Any]:
-        """Rank supply options by destroyed exergy and generated entropy.
-
-        Omit candidates to use the built-in screening defaults.
-        """
+        """Rank supply options by destroyed exergy and generated entropy."""
 
         try:
             pool = (
@@ -400,6 +418,101 @@ def create_mcp_server() -> Server:
             return {"schema_version": "1.0", "ok": True, **case.to_dict()}
         except Exception as exc:
             return error_response(exc, command="evaluate_stranded_asset")
+
+    @server.tool()
+    def optimize_material_design(
+        mode: str = "selection",
+        objective: str = "stiff_beam",
+        custom_exponents: dict[str, float] | None = None,
+        candidates: list[dict[str, Any]] | None = None,
+        category: str | None = None,
+        constraints: dict[str, Any] | None = None,
+        recycled_content_fraction: float = 0.0,
+        operational_exergy_mj_per_kg: float = 0.0,
+        matrix: dict[str, Any] | None = None,
+        reinforcement: dict[str, Any] | None = None,
+        volume_fractions: list[float] | None = None,
+        halpin_tsai_xi: float = 2.0,
+        layers: list[dict[str, Any]] | None = None,
+        heat_load_w: float = 100.0,
+        area_m2: float = 0.01,
+        ambient_temp_c: float = 20.0,
+        convection_h_w_m2k: float = 500.0,
+        max_hot_temp_c: float | None = None,
+    ) -> dict[str, Any]:
+        """Optimize material selection (Ashby indices + lifecycle exergy Pareto), composite Voigt/Reuss/Halpin-Tsai bounds, or multi-layer thermal stacks."""
+
+        try:
+            return _optimize_material_design(
+                mode=mode,
+                objective=objective,
+                custom_exponents=custom_exponents,
+                candidates=candidates,
+                category=category,
+                constraints=constraints,
+                recycled_content_fraction=recycled_content_fraction,
+                operational_exergy_mj_per_kg=operational_exergy_mj_per_kg,
+                matrix=matrix,
+                reinforcement=reinforcement,
+                volume_fractions=volume_fractions,
+                halpin_tsai_xi=halpin_tsai_xi,
+                layers=layers,
+                heat_load_w=heat_load_w,
+                area_m2=area_m2,
+                ambient_temp_c=ambient_temp_c,
+                convection_h_w_m2k=convection_h_w_m2k,
+                max_hot_temp_c=max_hot_temp_c,
+            )
+        except Exception as exc:
+            return error_response(exc, command="optimize_material_design")
+
+    @server.tool()
+    def optimize_thermal_pinch(
+        streams: list[dict[str, Any]],
+        delta_t_min_c: float = 10.0,
+        ambient_temp_c: float = 20.0,
+        hot_utility_temp_c: float | None = None,
+        cold_utility_temp_c: float | None = None,
+        delta_t_min_sweep_c: list[float] | None = None,
+    ) -> dict[str, Any]:
+        """Run exact Linnhoff Pinch Analysis, Grand Composite Curve, across-pinch heat pump check, and delta-T_min exergy-vs-area sweep."""
+
+        try:
+            return _optimize_thermal_pinch(
+                streams,
+                delta_t_min_c=delta_t_min_c,
+                ambient_temp_c=ambient_temp_c,
+                hot_utility_temp_c=hot_utility_temp_c,
+                cold_utility_temp_c=cold_utility_temp_c,
+                delta_t_min_sweep_c=delta_t_min_sweep_c,
+            )
+        except Exception as exc:
+            return error_response(exc, command="optimize_thermal_pinch")
+
+    @server.tool()
+    def optimize_system_design(
+        mode: str = "parametric",
+        model: str | None = None,
+        params: dict[str, Any] | None = None,
+        param_grid: dict[str, list[float]] | None = None,
+        constraints: dict[str, Any] | None = None,
+        components: list[dict[str, Any]] | None = None,
+        ambient_temp_c: float = 20.0,
+    ) -> dict[str, Any]:
+        """Optimize thermal/power, electrochemical/electronics, and synthetic/biofuel system designs (parametric Pareto + sensitivities) or diagnose flowsheet bottlenecks."""
+
+        try:
+            return _optimize_system_design(
+                mode=mode,
+                model=model,
+                params=params,
+                param_grid=param_grid,
+                constraints=constraints,
+                components=components,
+                ambient_temp_c=ambient_temp_c,
+            )
+        except Exception as exc:
+            return error_response(exc, command="optimize_system_design")
 
     return server
 
