@@ -21,6 +21,12 @@ from .agent import list_capabilities as agent_capabilities
 from .agent import search_capabilities as search_agent_capabilities
 from .biosphere import assess_biosphere_impact as _assess_biosphere_impact
 from .biosphere import screen_restoration_option as _screen_restoration_option
+from .byproduct_valorization import (
+    list_byproduct_catalog,
+)
+from .byproduct_valorization import (
+    screen_byproduct_valorization as _screen_byproduct_valorization,
+)
 from .circularity import screen_material_circularity as _screen_material_circularity
 from .datasets import list_datasets
 from .economics import stranded_asset_value as _stranded_asset_value
@@ -29,6 +35,8 @@ from .health import list_health_benefit_factors
 from .matching import SupplyCandidate, optimize_exergy_matching
 from .material_catalog import list_material_catalog
 from .material_design import optimize_material_design as _optimize_material_design
+from .open_sources_industrial import list_open_sources, lookup_open_source
+from .open_sources_materials import fetch_optimade_material, fetch_pubchem_compound
 from .packs import bundled_technology_pack_info, technology_pack_coverage
 from .pinch import optimize_thermal_pinch as _optimize_thermal_pinch
 from .registry import DEFAULT_REGISTRY
@@ -38,16 +46,23 @@ from .system_design import (
 from .system_design import (
     optimize_system_design as _optimize_system_design,
 )
+from .szargut_elements import analyze_chemical_formula
 
 INSTRUCTIONS = (
     "Use these 18 deterministic scientific engineering tools for material design "
-    "(Ashby/composite/thermal-stack Pareto optimization), Linnhoff thermal pinch "
-    "analysis, parametric system/cycle/electrochemical/synfuel/biofuel design "
-    "optimization, exergy matching, circularity, biosphere restoration, stranded "
-    "capital, emissions, public-health screening, and project economics. Use "
+    "(Ashby/composite/thermal-stack Pareto optimization with optional live OPTIMADE "
+    "crystals), Linnhoff thermal pinch analysis, parametric system/cycle/"
+    "electrochemical/synfuel/biofuel design optimization, exergy matching, "
+    "material circularity & industrial byproduct valorization (with 92-element "
+    "Szargut chemistry), biosphere restoration, stranded capital, emissions, "
+    "public-health screening, project economics, and 15 keyless open scientific "
+    "API sources (Materials Project/JARVIS/Materials Cloud/NOMAD OPTIMADE, "
+    "PubChem, NASA POWER, Open-Meteo, PVGIS, USGS Water, EPA TRI/GHGRP, "
+    "Energy-Charts, UK Carbon Intensity, World Bank, OpenAlex). Use "
     "inspect_catalog (kind=profiles|datasets|technology_packs|pack_coverage|"
-    "health_factors|materials|system_models|workflow|search) and capabilities for "
-    "discovery, and run_workflow (with optional outputs) for recipes and reports."
+    "health_factors|materials|system_models|byproducts|open_sources|live_lookup|"
+    "workflow|search) and capabilities for discovery, and run_workflow (with "
+    "optional outputs) for recipes and reports."
 )
 _RECIPE_SCHEMA = {
     "type": "object",
@@ -161,12 +176,19 @@ def create_mcp_server() -> Server:
         query: str | None = None,
         search_kind: str = "auto",
         domain: str | None = None,
+        source: str | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+        indicator: str | None = None,
+        ambient_temp_c: float = 20.0,
+        use_cache: bool = True,
         limit: int = 10,
     ) -> dict[str, Any]:
-        """Inspect bundled catalogs, materials, system models, workflow contracts, or search capabilities.
+        """Inspect bundled catalogs, byproduct pathways, live open scientific sources, or search capabilities.
 
         kind must be one of: profiles, datasets, technology_packs, pack_coverage,
-        health_factors, materials, system_models, workflow, search.
+        health_factors, materials, system_models, byproducts, open_sources,
+        live_lookup, workflow, search.
         """
 
         try:
@@ -231,6 +253,39 @@ def create_mcp_server() -> Server:
                     "domain": domain,
                     "models": list_system_design_models(domain=domain),
                 }
+            if selected == "byproducts":
+                family = category or domain
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "byproducts",
+                    "family": family,
+                    "pathways": list_byproduct_catalog(family=family),
+                }
+            if selected == "open_sources":
+                selected_domain = domain or category
+                return {
+                    "schema_version": "1.0",
+                    "ok": True,
+                    "kind": "open_sources",
+                    "domain": selected_domain,
+                    "sources": list_open_sources(domain=selected_domain),
+                }
+            if selected == "live_lookup":
+                if not source:
+                    raise ValueError("source is required when kind='live_lookup'")
+                payload = lookup_open_source(
+                    source,
+                    query=query,
+                    latitude=latitude,
+                    longitude=longitude,
+                    indicator=indicator,
+                    limit=limit,
+                    ambient_temp_c=ambient_temp_c,
+                    use_cache=use_cache,
+                )
+                payload["kind"] = "live_lookup"
+                return payload
             if selected == "workflow":
                 if not name:
                     raise ValueError("name is required when kind='workflow'")
@@ -250,7 +305,8 @@ def create_mcp_server() -> Server:
                 return payload
             raise ValueError(
                 "kind must be one of: profiles, datasets, technology_packs, "
-                "pack_coverage, health_factors, materials, system_models, workflow, search"
+                "pack_coverage, health_factors, materials, system_models, "
+                "byproducts, open_sources, live_lookup, workflow, search"
             )
         except Exception as exc:
             return error_response(exc, command="inspect_catalog")
@@ -285,32 +341,95 @@ def create_mcp_server() -> Server:
 
     @server.tool()
     def screen_material_circularity_tool(
-        material_code: str,
-        mass_tonnes: float,
-        virgin_grade_wt_pct: float,
-        secondary_grade_wt_pct: float,
-        molar_mass_g_per_mol: float,
+        material_code: str | None = None,
+        mass_tonnes: float = 1000.0,
+        virgin_grade_wt_pct: float | None = None,
+        secondary_grade_wt_pct: float | None = None,
+        molar_mass_g_per_mol: float | None = None,
         reduction_gibbs_mj_per_kg: float = 0.0,
         virgin_second_law_eff: float = 0.10,
         secondary_second_law_eff: float = 0.25,
         grid_emission_tco2e_per_mwh: float = 0.35,
         ambient_temp_c: float = 20.0,
+        mode: str = "circularity",
+        pathway_id: str | None = None,
+        formula: str | None = None,
+        waste_name: str | None = None,
+        moisture_fraction: float | None = None,
+        dry_before_use: bool = False,
+        transport_distance_km: float = 50.0,
+        transport_mode: str = "truck",
+        upgrading_exergy_mwh_per_t: float | None = None,
+        displaced_virgin_exergy_mwh_per_t: float | None = None,
+        avoided_disposal_exergy_mwh_per_t: float | None = None,
+        displaced_co2_t_per_t: float | None = None,
+        displaced_feedstock_usd_per_t: float | None = None,
+        upgrading_cost_usd_per_t: float | None = None,
+        avoided_tipping_fee_usd_per_t: float | None = None,
+        use_cache: bool = True,
     ) -> dict[str, Any]:
-        """Compare virgin refining with secondary recovery exergy and emissions."""
+        """Compare virgin vs secondary recovery exergy (auto-resolving molar mass via 92-element Szargut table or PubChem), or evaluate industrial byproduct valorization (mode='byproduct')."""
 
         try:
-            return _screen_material_circularity(
+            selected_mode = mode.strip().lower()
+            if selected_mode == "byproduct":
+                return _screen_byproduct_valorization(
+                    pathway_id=pathway_id,
+                    mass_tonnes=mass_tonnes,
+                    formula=formula or (material_code if not pathway_id else None),
+                    waste_name=waste_name,
+                    moisture_fraction=moisture_fraction,
+                    dry_before_use=dry_before_use,
+                    transport_distance_km=transport_distance_km,
+                    transport_mode=transport_mode,
+                    upgrading_exergy_mwh_per_t=upgrading_exergy_mwh_per_t,
+                    displaced_virgin_exergy_mwh_per_t=displaced_virgin_exergy_mwh_per_t,
+                    avoided_disposal_exergy_mwh_per_t=avoided_disposal_exergy_mwh_per_t,
+                    displaced_co2_t_per_t=displaced_co2_t_per_t,
+                    displaced_feedstock_usd_per_t=displaced_feedstock_usd_per_t,
+                    upgrading_cost_usd_per_t=upgrading_cost_usd_per_t,
+                    avoided_tipping_fee_usd_per_t=avoided_tipping_fee_usd_per_t,
+                    ambient_temp_c=ambient_temp_c,
+                )
+            if selected_mode != "circularity":
+                raise ValueError("mode must be 'circularity' or 'byproduct'")
+            if not material_code:
+                raise ValueError("material_code is required for circularity mode")
+            if virgin_grade_wt_pct is None or secondary_grade_wt_pct is None:
+                raise ValueError(
+                    "virgin_grade_wt_pct and secondary_grade_wt_pct are required for circularity mode"
+                )
+            resolved_thermo: dict[str, Any] | None = None
+            eff_molar_mass = molar_mass_g_per_mol
+            if eff_molar_mass is None:
+                try:
+                    resolved_thermo = analyze_chemical_formula(
+                        material_code, ambient_temp_c=ambient_temp_c
+                    )
+                    eff_molar_mass = float(resolved_thermo["molar_mass_g_per_mol"])
+                except ValueError:
+                    pub = fetch_pubchem_compound(
+                        material_code,
+                        ambient_temp_c=ambient_temp_c,
+                        use_cache=use_cache,
+                    )
+                    resolved_thermo = pub["record"]
+                    eff_molar_mass = float(resolved_thermo["molar_mass_g_per_mol"])
+            result = _screen_material_circularity(
                 material_code,
                 mass_tonnes,
                 virgin_grade_wt_pct=virgin_grade_wt_pct,
                 secondary_grade_wt_pct=secondary_grade_wt_pct,
-                molar_mass_g_per_mol=molar_mass_g_per_mol,
+                molar_mass_g_per_mol=eff_molar_mass,
                 reduction_gibbs_mj_per_kg=reduction_gibbs_mj_per_kg,
                 virgin_second_law_eff=virgin_second_law_eff,
                 secondary_second_law_eff=secondary_second_law_eff,
                 grid_emission_tco2e_per_mwh=grid_emission_tco2e_per_mwh,
                 ambient_temp_c=ambient_temp_c,
             ).as_dict()
+            if resolved_thermo is not None:
+                result["resolved_formula_thermodynamics"] = resolved_thermo
+            return result
         except Exception as exc:
             return error_response(exc, command="screen_material_circularity")
 
@@ -425,6 +544,9 @@ def create_mcp_server() -> Server:
         objective: str = "stiff_beam",
         custom_exponents: dict[str, float] | None = None,
         candidates: list[dict[str, Any]] | None = None,
+        live_materials: list[str] | None = None,
+        live_provider: str = "materials_project",
+        use_cache: bool = True,
         category: str | None = None,
         constraints: dict[str, Any] | None = None,
         recycled_content_fraction: float = 0.0,
@@ -440,15 +562,53 @@ def create_mcp_server() -> Server:
         convection_h_w_m2k: float = 500.0,
         max_hot_temp_c: float | None = None,
     ) -> dict[str, Any]:
-        """Optimize material selection (Ashby indices + lifecycle exergy Pareto), composite Voigt/Reuss/Halpin-Tsai bounds, or multi-layer thermal stacks."""
+        """Optimize material selection (Ashby indices + lifecycle exergy Pareto, with optional live OPTIMADE crystals via live_materials), composite Voigt/Reuss/Halpin-Tsai bounds, or multi-layer thermal stacks."""
 
         try:
-            return _optimize_material_design(
+            eff_candidates = list(candidates) if candidates is not None else None
+            live_provenance: list[dict[str, Any]] = []
+            if live_materials:
+                resolved_live: list[dict[str, Any]] = []
+                for query_item in live_materials:
+                    fetched = fetch_optimade_material(
+                        query_item,
+                        provider=live_provider,
+                        limit=1,
+                        ambient_temp_c=ambient_temp_c,
+                        use_cache=use_cache,
+                    )
+                    cand = fetched.get("material_design_candidate")
+                    if cand is None:
+                        raise ValueError(
+                            f"No OPTIMADE crystal with unit-cell density found for {query_item!r} on {live_provider!r}"
+                        )
+                    resolved_live.append(cand)
+                    live_provenance.append(
+                        {
+                            "query": query_item,
+                            "provider": live_provider,
+                            "material_id": cand["id"],
+                            "provenance": fetched["provenance"],
+                        }
+                    )
+                if eff_candidates is None:
+                    if category is not None:
+                        eff_candidates = [
+                            *list_material_catalog(category=category),
+                            *resolved_live,
+                        ]
+                    else:
+                        eff_candidates = resolved_live
+                else:
+                    eff_candidates.extend(resolved_live)
+            result = _optimize_material_design(
                 mode=mode,
                 objective=objective,
                 custom_exponents=custom_exponents,
-                candidates=candidates,
-                category=category,
+                candidates=eff_candidates,
+                category=None
+                if (live_materials and eff_candidates is not None)
+                else category,
                 constraints=constraints,
                 recycled_content_fraction=recycled_content_fraction,
                 operational_exergy_mj_per_kg=operational_exergy_mj_per_kg,
@@ -463,6 +623,9 @@ def create_mcp_server() -> Server:
                 convection_h_w_m2k=convection_h_w_m2k,
                 max_hot_temp_c=max_hot_temp_c,
             )
+            if live_provenance:
+                result["live_material_provenance"] = live_provenance
+            return result
         except Exception as exc:
             return error_response(exc, command="optimize_material_design")
 

@@ -31,6 +31,12 @@ from .biosphere import (
     assess_biosphere_impact,
     screen_restoration_option,
 )
+from .byproduct_valorization import (
+    BYPRODUCT_CATALOG,
+    ByproductPathway,
+    list_byproduct_catalog,
+    screen_byproduct_valorization,
+)
 from .circularity import (
     MaterialCircularityResult,
     screen_material_circularity,
@@ -225,6 +231,29 @@ from .models import (
     RefinementOpportunity,
     ValueStatus,
 )
+from .open_sources_environment import (
+    fetch_nasa_power_site,
+    fetch_open_meteo_site,
+    fetch_pvgis_solar,
+    fetch_usgs_water_sink,
+)
+from .open_sources_http import OpenSourceError, default_cache_dir, fetch_json_cached
+from .open_sources_industrial import (
+    OPEN_SOURCES_CATALOG,
+    fetch_energy_charts_grid,
+    fetch_epa_ghgrp,
+    fetch_epa_tri,
+    fetch_openalex_literature,
+    fetch_uk_carbon_intensity,
+    fetch_world_bank_indicator,
+    list_open_sources,
+    lookup_open_source,
+)
+from .open_sources_materials import (
+    OPTIMADE_PROVIDERS,
+    fetch_optimade_material,
+    fetch_pubchem_compound,
+)
 from .packs import (
     SUPPORTED_TECHNOLOGY_MODELS,
     TECHNOLOGY_PACK_SCHEMA_VERSION,
@@ -345,6 +374,12 @@ from .systems import (
     analyze_system_timeseries,
     analyze_system_timeseries_definition,
 )
+from .szargut_elements import (
+    SZARGUT_ELEMENTS,
+    analyze_chemical_formula,
+    parse_chemical_formula,
+    to_optimade_reduced_formula,
+)
 from .technology_models import (
     DEFAULT_TECHNOLOGY_MODEL_REGISTRY,
     TECHNOLOGY_MODEL_CONTRACT_VERSION,
@@ -402,7 +437,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.10.1"
+__version__ = "0.11.0"
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,
@@ -748,4 +783,31 @@ __all__ = [
     "ALL_SYSTEM_MODELS",
     "list_system_design_models",
     "optimize_system_design",
+    "SZARGUT_ELEMENTS",
+    "parse_chemical_formula",
+    "to_optimade_reduced_formula",
+    "analyze_chemical_formula",
+    "OpenSourceError",
+    "default_cache_dir",
+    "fetch_json_cached",
+    "OPTIMADE_PROVIDERS",
+    "fetch_optimade_material",
+    "fetch_pubchem_compound",
+    "fetch_nasa_power_site",
+    "fetch_open_meteo_site",
+    "fetch_pvgis_solar",
+    "fetch_usgs_water_sink",
+    "OPEN_SOURCES_CATALOG",
+    "fetch_epa_tri",
+    "fetch_epa_ghgrp",
+    "fetch_energy_charts_grid",
+    "fetch_uk_carbon_intensity",
+    "fetch_world_bank_indicator",
+    "fetch_openalex_literature",
+    "list_open_sources",
+    "lookup_open_source",
+    "BYPRODUCT_CATALOG",
+    "ByproductPathway",
+    "list_byproduct_catalog",
+    "screen_byproduct_valorization",
 ]
