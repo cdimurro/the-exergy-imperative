@@ -402,7 +402,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.10.0"
+__version__ = "0.10.1"
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,
