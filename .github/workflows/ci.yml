@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: cdimurro/quantity-and-quality
-          ref: 5a695ef6e54e7bef3e40114d3b964b67aeb4e136
+          ref: 9e3049e9f1bc169c2025dbbece5248849b4e5c3e
           path: canonical
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
