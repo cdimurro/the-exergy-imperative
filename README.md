@@ -58,14 +58,14 @@ funnel:
   Excel input templates and workbook reports; weather normalization from NASA
   POWER; connectors for World Bank, ERA5-Land, EDGAR, eGRID, and DOE IAC data.
 - **Agent-native.** Versioned JSON recipes with validate-only / dry-run /
-  execute modes, stable error codes, capability discovery, and an optional
-  [MCP server](docs/agent-integration.md) so AI assistants can drive full
-  assessments safely.
+  execute modes, stable error codes, capability discovery, and a bundled
+  [stdio MCP server](docs/agent-integration.md). MCP recipes return results
+  without writing artifacts; use local Python or CLI for file exports.
 - **Open-ended by design.** Validated local technology packs and connected
   component graphs cover unfamiliar equipment, multi-output processes, and
   chronological storage without pretending the library is a design simulator.
-- **Zero required dependencies.** The core is pure Python (3.11–3.14); pandas,
-  CoolProp, PDF, and MCP support are opt-in extras.
+- **Lightweight base package.** The core is pure Python (3.11–3.14), with
+  `tzdata` on Windows; pandas, CoolProp, and PDF support are opt-in extras.
 
 ## Install
 
@@ -78,7 +78,6 @@ Optional extras, only if you need them:
 ```bash
 python -m pip install "exergy-imperative[data]"     # Excel / Parquet readers
 python -m pip install "exergy-imperative[reports]"  # PDF reports
-python -m pip install "exergy-imperative[mcp]"      # MCP server for agents
 python -m pip install "exergy-imperative[all]"      # everything
 ```
 
@@ -91,15 +90,17 @@ national grid — and each is one line:
 import exergy_imperative as xi
 
 # How much of a heat flow could still become useful work?
-xi.thermal_exergy_factor_c(80, 20)     # 0.17 — hot water at 80 °C in a 20 °C world
-xi.thermal_exergy_factor_c(1500, 20)   # 0.83 — furnace heat is nearly pure work potential
-xi.petela_exergy_factor()              # 0.93 — sunlight is very high-quality energy
+xi.thermal_exergy_factor_c(80, 20)  # 0.17 — hot water at 80 °C in a 20 °C world
+xi.thermal_exergy_factor_c(
+    1500, 20
+)  # 0.83 — furnace heat is nearly pure work potential
+xi.petela_exergy_factor()  # 0.93 — sunlight is very high-quality energy
 
 # How much quality does a technology preserve? Ask by name.
-xi.assess("air-source-heat-pump").exergetic_efficiency.value        # 0.32
-xi.assess("natural-gas-boiler").exergetic_efficiency.value          # 0.11
+xi.assess("air-source-heat-pump").exergetic_efficiency.value  # 0.32
+xi.assess("natural-gas-boiler").exergetic_efficiency.value  # 0.11
 xi.assess("electric-resistance-heater").exergetic_efficiency.value  # 0.10
-xi.assess("lithium-ion-battery").exergetic_efficiency.value         # 0.93
+xi.assess("lithium-ion-battery").exergetic_efficiency.value  # 0.93
 ```
 
 Three ways to warm the same room, and the heat pump preserves three times
@@ -144,7 +145,7 @@ health = xi.estimate_health_benefits(
     energy=1_000,
 )
 
-health.monetized_benefit.low   # 18,000 (2023 USD/year)
+health.monetized_benefit.low  # 18,000 (2023 USD/year)
 health.monetized_benefit.high  # 27,300 (2023 USD/year)
 ```
 
@@ -158,7 +159,7 @@ Export deliverables at any time:
 
 ```python
 case.export_html("compressed-air.html")
-case.export_pdf("compressed-air.pdf")              # [reports] extra
+case.export_pdf("compressed-air.pdf")  # [reports] extra
 case.export_excel_compatible("compressed-air-data")
 ```
 
@@ -250,7 +251,13 @@ balance = xi.analyze_material_system(
             "composition": {"product": 0.8, "gangue": 0.2},
         },
         {"id": "product", "mass": 80, "source": "separator", "material": "product"},
-        {"id": "loss", "mass": 20, "source": "separator", "role": "loss", "material": "gangue"},
+        {
+            "id": "loss",
+            "mass": 20,
+            "source": "separator",
+            "role": "loss",
+            "material": "gangue",
+        },
     ],
 )
 ```

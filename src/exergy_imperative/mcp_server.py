@@ -10,12 +10,19 @@ from __future__ import annotations
 import argparse
 from typing import Any, Mapping, Sequence
 
-try:  # monorepo / editable install: one shared zero-dependency kit
-    from exergy_analyst.mcp_kit import Server
-except ImportError:  # pragma: no cover - standalone install outside the monorepo
-    from ._mcp_fallback import Server
-
-from .agent import LIBRARY_VERSION, error_response, safe_run_recipe
+from ._mcp_contract import (
+    CACHE_DESCRIPTION,
+    LIVE_CACHE,
+    READ_ONLY,
+    Server,
+    bundled_pack_payload,
+    mcp_search_discovery,
+    mcp_workflow_discovery,
+    run_mcp_recipe,
+    workflow_argument_schema,
+)
+from ._version import LIBRARY_VERSION
+from .agent import RECIPE_MODES, error_response, get_workflow_spec
 from .agent import describe_workflow as describe_workflow_contract
 from .agent import list_capabilities as agent_capabilities
 from .agent import search_capabilities as search_agent_capabilities
@@ -61,18 +68,11 @@ INSTRUCTIONS = (
     "Energy-Charts, UK Carbon Intensity, World Bank, OpenAlex). Use "
     "inspect_catalog (kind=profiles|datasets|technology_packs|pack_coverage|"
     "health_factors|materials|system_models|byproducts|open_sources|live_lookup|"
-    "workflow|search) and capabilities for discovery, and run_workflow (with "
-    "optional outputs) for recipes and reports."
+    "workflow|search) and capabilities for discovery. run_workflow returns "
+    "in-memory results only; use local Python or CLI for file exports. Live "
+    "catalog lookups, PubChem fallback for circularity, and optional OPTIMADE "
+    f"material candidates can contact third parties. {CACHE_DESCRIPTION}"
 )
-_RECIPE_SCHEMA = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["inputs"],
-    "properties": {
-        "inputs": {"type": "object"},
-        "mode": {"type": "string", "default": "execute"},
-    },
-}
 _RECIPE_TOOLS: tuple[tuple[str, str, str], ...] = (
     (
         "calculate_exergy",
@@ -123,7 +123,7 @@ def _recipe(workflow: str, inputs: Mapping[str, Any], mode: str) -> dict[str, An
 
 def _recipe_handler(workflow: str) -> Any:
     def run(inputs: dict[str, Any], mode: str = "execute") -> dict[str, Any]:
-        return safe_run_recipe(_recipe(workflow, inputs, mode))
+        return run_mcp_recipe(_recipe(workflow, inputs, mode))
 
     return run
 
@@ -139,32 +139,60 @@ def create_mcp_server() -> Server:
             name,
             _recipe_handler(workflow),
             description=description,
-            input_schema=_RECIPE_SCHEMA,
+            annotations=READ_ONLY,
+            input_schema={
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["inputs"],
+                "properties": {
+                    "inputs": mcp_workflow_discovery(
+                        get_workflow_spec(workflow).to_dict()
+                    )["input_schema"],
+                    "mode": {"enum": list(RECIPE_MODES), "default": "execute"},
+                },
+            },
         )
+        server.add_recipe_output_schema(name)
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def capabilities() -> dict[str, Any]:
         """List workflows, input contracts, output schemas, and safety behavior."""
 
-        return agent_capabilities()
+        payload = agent_capabilities()
+        payload["workflows"] = [
+            mcp_workflow_discovery(workflow) for workflow in payload["workflows"]
+        ]
+        payload["mcp"] = {
+            "transport": "stdio",
+            "artifact_exports": False,
+            "protocol_version": server.protocol_version,
+            "tools": server.tool_discovery(),
+        }
+        payload["safety"]["network_access"] = (
+            "Recipe tools do not make network requests. inspect_catalog(kind='live_lookup'), "
+            "circularity with unresolved molar mass, and optimize_material_design with live_materials can contact third parties."
+        )
+        payload["safety"]["cache"] = CACHE_DESCRIPTION
+        return payload
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY, input_schema=workflow_argument_schema())
     def run_workflow(
         recipe: dict[str, Any],
         mode: str | None = None,
         outputs: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Run any stable exergy-imperative recipe (or write requested report outputs)."""
+        """Validate or calculate a recipe without writing artifacts. Export via local Python or CLI."""
 
-        payload = dict(recipe)
-        effective_mode = mode
-        if outputs is not None:
-            payload["outputs"] = dict(outputs)
-            if effective_mode is None:
-                effective_mode = "execute"
-        return safe_run_recipe(payload, mode=effective_mode)
+        return run_mcp_recipe(recipe, mode, outputs)
 
-    @server.tool()
+    @server.tool(
+        annotations=LIVE_CACHE,
+        description=(
+            "Inspect bundled catalogs or search capabilities without network access. "
+            "kind='live_lookup' can contact the selected external data provider. "
+            + CACHE_DESCRIPTION
+        ),
+    )
     def inspect_catalog(
         kind: str,
         category: str | None = None,
@@ -220,7 +248,7 @@ def create_mcp_server() -> Server:
             if selected == "pack_coverage":
                 if not pack:
                     raise ValueError("pack is required when kind='pack_coverage'")
-                payload = dict(technology_pack_coverage(pack))
+                payload = dict(technology_pack_coverage(bundled_pack_payload(pack)))
                 payload["kind"] = "pack_coverage"
                 return payload
             if selected == "health_factors":
@@ -293,12 +321,14 @@ def create_mcp_server() -> Server:
                     "schema_version": "1.0",
                     "ok": True,
                     "kind": "workflow",
-                    "workflow": describe_workflow_contract(name),
+                    "workflow": mcp_workflow_discovery(
+                        describe_workflow_contract(name)
+                    ),
                 }
             if selected == "search":
                 if not query:
                     raise ValueError("query is required when kind='search'")
-                payload = dict(
+                payload = mcp_search_discovery(
                     search_agent_capabilities(query, kind=search_kind, limit=limit)
                 )
                 payload["kind"] = "search"
@@ -311,7 +341,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="inspect_catalog")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def optimize_exergy_matching_tool(
         demand_energy_mwh: float,
         demand_temp_c: float,
@@ -339,7 +369,19 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="optimize_exergy_matching")
 
-    @server.tool()
+    @server.tool(
+        annotations=LIVE_CACHE,
+        description=(
+            "Screen virgin vs secondary recovery or evaluate byproduct valorization. "
+            "In circularity mode, if molar_mass_g_per_mol is omitted and the formula "
+            "cannot be resolved locally, this can query PubChem; supply molar mass to "
+            "avoid that lookup. Byproduct mode is local. When a rate sheet supplies "
+            "freight rates, bind all three transport rate inputs instead of mode presets. "
+            "Convert MJ_ex to MWh_ex by dividing by 3600 and kg CO2e to tCO2e "
+            "by dividing by 1000. Omitted upgrading and disposal terms use screening defaults. "
+            + CACHE_DESCRIPTION
+        ),
+    )
     def screen_material_circularity_tool(
         material_code: str | None = None,
         mass_tonnes: float = 1000.0,
@@ -367,6 +409,10 @@ def create_mcp_server() -> Server:
         upgrading_cost_usd_per_t: float | None = None,
         avoided_tipping_fee_usd_per_t: float | None = None,
         use_cache: bool = True,
+        *,
+        transport_exergy_mwh_ex_per_t_km: float | None = None,
+        transport_cost_usd_per_t_km: float | None = None,
+        transport_emissions_tco2e_per_t_km: float | None = None,
     ) -> dict[str, Any]:
         """Compare virgin vs secondary recovery exergy (auto-resolving molar mass via 92-element Szargut table or PubChem), or evaluate industrial byproduct valorization (mode='byproduct')."""
 
@@ -382,6 +428,9 @@ def create_mcp_server() -> Server:
                     dry_before_use=dry_before_use,
                     transport_distance_km=transport_distance_km,
                     transport_mode=transport_mode,
+                    transport_exergy_mwh_ex_per_t_km=transport_exergy_mwh_ex_per_t_km,
+                    transport_cost_usd_per_t_km=transport_cost_usd_per_t_km,
+                    transport_emissions_tco2e_per_t_km=transport_emissions_tco2e_per_t_km,
                     upgrading_exergy_mwh_per_t=upgrading_exergy_mwh_per_t,
                     displaced_virgin_exergy_mwh_per_t=displaced_virgin_exergy_mwh_per_t,
                     avoided_disposal_exergy_mwh_per_t=avoided_disposal_exergy_mwh_per_t,
@@ -393,6 +442,15 @@ def create_mcp_server() -> Server:
                 )
             if selected_mode != "circularity":
                 raise ValueError("mode must be 'circularity' or 'byproduct'")
+            if any(
+                rate is not None
+                for rate in (
+                    transport_exergy_mwh_ex_per_t_km,
+                    transport_cost_usd_per_t_km,
+                    transport_emissions_tco2e_per_t_km,
+                )
+            ):
+                raise ValueError("Custom transport rates require mode='byproduct'.")
             if not material_code:
                 raise ValueError("material_code is required for circularity mode")
             if virgin_grade_wt_pct is None or secondary_grade_wt_pct is None:
@@ -433,7 +491,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="screen_material_circularity")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def assess_biosphere_impact_tool(
         thermal_reject_mwh: float = 0.0,
         reject_temp_c: float | None = None,
@@ -464,7 +522,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="assess_biosphere_impact")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def screen_restoration_option_tool(
         intervention_type: str,
         target_quantity: float,
@@ -491,7 +549,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="screen_restoration_option")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def evaluate_stranded_asset_tool(
         capital_cost: float,
         commissioning_year: int,
@@ -538,7 +596,14 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="evaluate_stranded_asset")
 
-    @server.tool()
+    @server.tool(
+        annotations=LIVE_CACHE,
+        description=(
+            "Optimize material selection, composite bounds, or thermal stacks. "
+            "Nonempty live_materials can contact the selected OPTIMADE provider. "
+            + CACHE_DESCRIPTION
+        ),
+    )
     def optimize_material_design(
         mode: str = "selection",
         objective: str = "stiff_beam",
@@ -629,7 +694,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="optimize_material_design")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def optimize_thermal_pinch(
         streams: list[dict[str, Any]],
         delta_t_min_c: float = 10.0,
@@ -652,7 +717,7 @@ def create_mcp_server() -> Server:
         except Exception as exc:
             return error_response(exc, command="optimize_thermal_pinch")
 
-    @server.tool()
+    @server.tool(annotations=READ_ONLY)
     def optimize_system_design(
         mode: str = "parametric",
         model: str | None = None,

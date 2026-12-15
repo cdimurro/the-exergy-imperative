@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cdimurro/the-exergy-imperative/schemas/byproduct-valorization-result-v1.json",
+  "title": "Industrial byproduct valorization screening result",
+  "type": "object",
+  "required": [
+    "schema_version", "ok", "mode", "pathway_id", "mass_tonnes", "fidelity_tier",
+    "counterfactual_exergy_leverage_ratio", "total_exergy_saved_mwh_ex",
+    "total_emissions_avoided_tco2e", "total_net_economic_value_usd", "warnings"
+  ],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "ok": {"const": true},
+    "mode": {"const": "byproduct"},
+    "pathway_id": {"type": "string"},
+    "mass_tonnes": {"type": "number", "exclusiveMinimum": 0},
+    "fidelity_tier": {"const": "F1"},
+    "counterfactual_exergy_leverage_ratio": {
+      "type": "number",
+      "description": "Displaced virgin-production exergy divided by the sum of waste chemical, upgrading, drying and transport exergy inputs, floored at 1e-9 MWh_ex/t. Dimensionless; can exceed 1 and is not a Second-Law efficiency."
+    },
+    "valorization_exergy_efficiency": {
+      "type": "number",
+      "deprecated": true,
+      "description": "Compatibility alias for counterfactual_exergy_leverage_ratio; not an efficiency."
+    },
+    "total_exergy_saved_mwh_ex": {"type": "number"},
+    "total_emissions_avoided_tco2e": {"type": "number"},
+    "total_net_economic_value_usd": {"type": "number"},
+    "transport_exergy_breakeven_km": {"type": ["number", "null"]},
+    "warnings": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  }
+}

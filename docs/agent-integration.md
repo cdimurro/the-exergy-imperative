@@ -155,62 +155,74 @@ A generic MCP host configuration is:
 }
 ```
 
-The server exposes these tools:
+The server is stdio-only. Use `tools/list` or the `mcp.tools` entry from
+`capabilities` for the current registration, annotations, and negotiated
+schemas. The 18 tools include:
 
-- `capabilities`
-- `describe_workflow`
-- `run_workflow`
-- `calculate_exergy`
-- `assess_process`
-- `screen_impacts`
-- `estimate_public_health_benefits`
-- `public_health_benefit_factors`
-- `evaluate_project_economics`
-- `normalize_dataset`
-- `generate_report`
-- `list_profiles`
-- `search_capabilities`
-- `analyze_system`
-- `analyze_system_timeseries`
-- `analyze_material_balance`
-- `evaluate_technology_model`
-- `estimate_technology_performance`
-- `estimate_technology_intensity`
-- `validate_technology_pack`
-- `technology_pack_default_coverage`
-- `technology_packs`
-- `public_datasets`
+- Discovery and recipes: `capabilities`, `inspect_catalog`, `run_workflow`
+- Recipe wrappers: `calculate_exergy`, `assess_process`, `screen_impacts`,
+  `estimate_public_health_benefits`, `evaluate_project_economics`,
+  `analyze_system`, `analyze_material_balance`
+- Engineering screens: `optimize_exergy_matching_tool`,
+  `screen_material_circularity_tool`, `assess_biosphere_impact_tool`,
+  `screen_restoration_option_tool`, `evaluate_stranded_asset_tool`,
+  `optimize_material_design`, `optimize_thermal_pinch`, `optimize_system_design`
 
-Resources are available at `exergy://capabilities`, `exergy://datasets`,
-`exergy://schema/{name}`, `exergy://process-templates`, and
-`exergy://technology-packs`. The
-`plan_exergy_assessment` prompt helps a user or agent select a workflow without
-misrepresenting screening defaults as measurements.
+For example, call `inspect_catalog(kind="workflow", name="economics")` to
+discover accepted economics inputs. Use `annual_other_benefits` for annual
+monetary savings not modeled elsewhere, or `annual_energy_savings_mwh` and
+`energy_price_per_mwh` for physical energy savings; do not count both for
+the same stream. For normalization, call `run_workflow` with the
+`normalize-records` recipe.
 
-For a deployed service, Streamable HTTP is available explicitly:
-
-```bash
-exergy-mcp --transport streamable-http --host 127.0.0.1 --port 8000
-```
-
-Stdio is the preferred local integration. Do not expose the HTTP transport
-beyond a trusted local network without appropriate authentication, TLS,
-request-size controls, and transport-security configuration.
+MCP revisions `2025-06-18` and `2025-11-25` get structured JSON alongside the
+text response and output schemas where available. Domain errors in these
+revisions carry `isError: true` and the same stable error envelope. Revisions
+`2024-11-05` and `2025-03-26` keep the original text-only envelope, including
+`ok: false` inside the JSON for domain errors.
 
 ## MCP side effects
 
-Calculation, discovery, and normalization tools operate in memory. Only
-`generate_report` or a generic execute-mode recipe with an `outputs` object
-writes files. The tool returns every written artifact path in its response.
+MCP workflow tools never write artifacts. `execute` returns results in memory
+and rejects nonempty `outputs`; use `exergy run` or Python `run_recipe` locally
+for explicit exports. `validate-only` and `dry-run` accept output declarations
+for preflight only and return no artifacts. Supply `outputs` in one place,
+preferably inside `recipe`; the old top-level MCP argument is deprecated.
+An explicit top-level `mode` overrides `recipe.mode`, but never grants write
+permission. MCP calculations accept inline or bundled technology packs. Local
+pack paths can be checked structurally in `validate-only` but are never read
+by MCP; CLI and Python still accept explicitly supplied local paths.
 
-Publisher datasets are never sent to a remote service by this integration.
-The `public_datasets` MCP tool and `catalog.datasets` capability collection
-describe each integration's access mode, Python API, CLI command, optional
-extra, source terms, and limitations. They do not fetch anything. World Bank,
-NASA POWER, and ERA5 network access occurs only through an explicitly invoked
-connector; EDGAR, eGRID, ITAC/IAC, and FIED remain local-file workflows.
-Agents remain responsible for the licenses and access boundaries of local files
-they choose to read before passing permitted records to `normalize_dataset`.
+Discovery, recipes, and most direct tools do not contact external services.
+Three tools advertise `openWorldHint: true` and `readOnlyHint: false` because
+specific branches can fetch remote data and cache the response:
+
+- `inspect_catalog(kind="live_lookup")` contacts the chosen data provider.
+  The bundled `datasets` and `open_sources` catalogs do not fetch data.
+- `screen_material_circularity_tool` can send an unresolved material code to
+  PubChem when `molar_mass_g_per_mol` is omitted. Explicit molar mass avoids
+  this fallback; byproduct mode is local.
+- `optimize_material_design` can send `live_materials` queries to the chosen
+  OPTIMADE provider. Omit them to use only local candidates.
+
+These branches can read and populate a per-user disk cache by default; this
+is separate from artifact export. `use_cache=false` bypasses cache reads and
+writes, not network requests. Do not send proprietary identifiers, queries,
+or site coordinates to a live source without authorization.
+
+## Byproduct screening and JSON reports
+
+For a slag screen, use `screen_material_circularity_tool` with
+`mode="byproduct"` and `pathway_id="ggbfs_slag_cement"`, or use the
+`byproduct-valorization` recipe with the same pathway ID. The recipe supports
+explicit local JSON export, with result schema `byproduct-valorization`.
+`counterfactual_exergy_leverage_ratio` divides displaced virgin-production
+exergy by waste chemical plus upgrading, drying, and transport exergy
+(denominator floored at 10⁻⁹ MWh_ex/t). It is dimensionless, can exceed 1,
+and is **not** a Second-Law efficiency. The unchanged
+`valorization_exergy_efficiency` compatibility alias is deprecated and emits
+a warning in the result. Use the separate net-exergy, emissions, and economic
+outputs to compare impacts; the ratio is not a site-specific design result.
 
 ## Custom technologies and connected systems
 
@@ -219,9 +231,10 @@ Recipe contract `1.0` also includes additive `custom-assessment`,
 `material-balance`, `technology-model`, `technology-performance`,
 `technology-intensity`, `technology-pack-validation`, and `capability-search`
 workflows. Inline packs
-are completely in memory. A supplied local pack path is read only during
-dry-run or execute; validate-only checks the recipe structure without reading
-the file. None of these workflows performs implicit network access.
+are completely in memory. In local Python or CLI, a supplied local pack path
+is read only during dry-run or execute; validate-only checks the recipe
+structure without reading it. None of these workflows performs implicit
+network access.
 
 System records use interval energy quantities. Agents must not pass power
 values without first converting them using an explicit interval. Storage

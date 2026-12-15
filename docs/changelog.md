@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.1
+
+- Keep all 18 MCP tools while forbidding artifact exports in MCP recipes.
+  Dry-run and validate-only still preflight output declarations; use the local
+  Python or CLI workflow to write files. Discovery identifies the three tools
+  with optional external data and cache writes.
+- Add protocol-negotiated structured results and compatible output schemas.
+  Economics recovery now links to `inspect_catalog` and identifies supported
+  monetary and physical savings fields without changing error codes.
+- Report slag screening as `counterfactual_exergy_leverage_ratio` in MCP and
+  local JSON exports. Retain the previous field as a deprecated alias with a
+  warning; model equations and result values are unchanged.
+
 ## 0.7.2 - 2026-12-13
 
 - Switch Python source license from Apache-2.0 to MIT to align with the rest of

@@ -35,18 +35,22 @@ source exergy, useful exergy, and quality loss.
 
 ```python
 result = xi.match_waste_heat(
-    sources=[{
-        "name": "kiln exhaust",
-        "available_heat_mwh": 100,
-        "supply_temperature_c": 300,
-        "minimum_outlet_temperature_c": 100,
-    }],
-    demands=[{
-        "name": "dryer",
-        "required_heat_mwh": 60,
-        "supply_temperature_c": 150,
-        "return_temperature_c": 80,
-    }],
+    sources=[
+        {
+            "name": "kiln exhaust",
+            "available_heat_mwh": 100,
+            "supply_temperature_c": 300,
+            "minimum_outlet_temperature_c": 100,
+        }
+    ],
+    demands=[
+        {
+            "name": "dryer",
+            "required_heat_mwh": 60,
+            "supply_temperature_c": 150,
+            "return_temperature_c": 80,
+        }
+    ],
 )
 ```
 

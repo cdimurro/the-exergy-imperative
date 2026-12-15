@@ -12,9 +12,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-USER_AGENT = (
-    "exergy-imperative/0.11.0 (https://github.com/cdimurro/the-exergy-imperative)"
-)
+from ._version import LIBRARY_VERSION
+
+USER_AGENT = f"exergy-imperative/{LIBRARY_VERSION} (https://github.com/cdimurro/the-exergy-imperative)"
 DEFAULT_TIMEOUT_S = 15.0
 DEFAULT_CACHE_TTL_S = 86_400.0  # 24 hours
 
