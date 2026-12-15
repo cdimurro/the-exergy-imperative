@@ -11,6 +11,7 @@ from typing import Any, Sequence
 
 from .adapters import adapt_local_dataset
 from .agent import (
+    LIBRARY_VERSION,
     AgentNativeError,
     describe_target,
     error_response,
@@ -246,7 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON and structured JSON errors",
     )
     parser.add_argument(
-        "--version", action="version", version="exergy-imperative 0.11.0"
+        "--version", action="version", version=f"exergy-imperative {LIBRARY_VERSION}"
     )
     commands = parser.add_subparsers(dest="command", required=True)
 

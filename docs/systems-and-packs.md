@@ -74,7 +74,7 @@ result = xi.assess_with_pack(
     ambient_temperature="20 C",
 )
 
-result.parameters["cop"].status       # ValueStatus.PUBLISHED_ESTIMATE
+result.parameters["cop"].status  # ValueStatus.PUBLISHED_ESTIMATE
 result.parameters["cop"].applicability
 site_result = result.refine(cop=4.2)
 ```

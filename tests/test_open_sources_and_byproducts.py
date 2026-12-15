@@ -65,6 +65,26 @@ def _call_tool(server, name: str, arguments: dict | None = None) -> dict:
     return json.loads(raw["content"][0]["text"])
 
 
+def test_mcp_live_cache_bypass_and_local_discovery(monkeypatch, tmp_path):
+    seen = _mock_open_sources_router(monkeypatch, tmp_path)
+    server = create_mcp_server()
+    cache = tmp_path / "cache"
+    assert _call_tool(server, "inspect_catalog", {"kind": "open_sources"})["ok"]
+    assert not seen and not cache.exists()
+    args = {"kind": "live_lookup", "source": "uk_carbon_intensity"}
+    first = _call_tool(server, "inspect_catalog", {**args, "use_cache": False})
+    assert first["provenance"]["cached"] is False
+    assert len(seen) == 1 and not cache.exists()
+    second = _call_tool(server, "inspect_catalog", args)
+    third = _call_tool(server, "inspect_catalog", args)
+    assert len(seen) == 2 and cache.is_dir()
+    assert second["provenance"]["cached"] is False
+    assert third["provenance"]["cached"] is True
+    bypass = _call_tool(server, "inspect_catalog", {**args, "use_cache": False})
+    assert bypass["provenance"]["cached"] is False
+    assert len(seen) == 3
+
+
 def _mock_open_sources_router(monkeypatch, tmp_path) -> list[str]:
     """Install a deterministic offline urllib router for all 15 open sources."""
     monkeypatch.setenv("EXERGY_LIVE_CACHE_DIR", str(tmp_path / "cache"))
@@ -658,4 +678,4 @@ def test_mcp_server_still_18_tools_and_wires_open_sources_and_byproducts(
     assert opt["ok"] is True
     assert opt["feasible_count"] == 2
     assert len(opt["live_material_provenance"]) == 2
-    assert xi.__version__ == "0.11.0"
+    assert xi.__version__ == "0.11.2rc1"

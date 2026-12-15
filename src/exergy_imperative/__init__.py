@@ -1,5 +1,6 @@
 """The Exergy Imperative public Python API."""
 
+from ._version import LIBRARY_VERSION as _LIBRARY_VERSION
 from .adapters import (
     LocalDatasetAdapter,
     LocalDatasetResult,
@@ -437,7 +438,7 @@ from .weather import (
     weather_anomalies,
 )
 
-__version__ = "0.11.0"
+__version__ = _LIBRARY_VERSION
 
 from .reference_assessment import (
     FULL_REFERENCE_FIELDS,

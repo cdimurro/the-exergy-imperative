@@ -776,6 +776,10 @@ def _load_bundled_payload(name: str) -> Mapping[str, Any]:
     return json.loads(resource.read_text(encoding="utf-8"))
 
 
+def _load_bundled_technology_pack(name: str) -> TechnologyPack:
+    return TechnologyPack.from_dict(_load_bundled_payload(name))
+
+
 def load_technology_pack(
     source: TechnologyPack | Mapping[str, Any] | str | Path,
 ) -> TechnologyPack:
@@ -796,7 +800,9 @@ def load_technology_pack(
 
 
 def bundled_technology_pack_info() -> tuple[Mapping[str, Any], ...]:
-    return tuple(load_technology_pack(name).summary() for name in _BUNDLED_PACK_FILES)
+    return tuple(
+        _load_bundled_technology_pack(name).summary() for name in _BUNDLED_PACK_FILES
+    )
 
 
 def technology_pack_coverage(

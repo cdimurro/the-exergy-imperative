@@ -59,6 +59,7 @@ _SCHEMA_FILES = {
     "agent-recipe": "agent-recipe.schema.json",
     "agent-response": "agent-response.schema.json",
     "agent-capabilities": "agent-capabilities.schema.json",
+    "byproduct-valorization": "byproduct-valorization-result.schema.json",
     "technology-pack": "technology-pack.schema.json",
     "system-definition": "system-definition.schema.json",
     "system-analysis": "system-analysis-result.schema.json",

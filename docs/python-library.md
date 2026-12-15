@@ -70,9 +70,10 @@ screen = xi.run_recipe(recipe, mode="dry-run")
 writes only explicitly requested JSON, HTML, PDF, XLSX, or Excel-compatible
 outputs. Errors use stable codes, corrective hints, and suggested fields.
 
-The optional `exergy-mcp` server uses local stdio by default and exposes tools
+The bundled `exergy-mcp` server uses local stdio and exposes tools
 for workflow discovery, exergy calculation, integrated process assessment,
-impact screening, economics, dataset normalization, and reporting. See the
+impact screening, economics, and in-memory dataset normalization. File
+exports require local Python or CLI. See the
 [agent integration guide](agent-integration.md).
 
 Capability search also covers generic components and data-only domain packs:
@@ -126,9 +127,9 @@ case = xi.assess_process(
 
 print(case.summary())
 case.export_html("steam-report.html")
-case.export_pdf("steam-report.pdf")       # requires the reports extra
+case.export_pdf("steam-report.pdf")  # requires the reports extra
 case.export_excel_compatible("steam-data")
-case.export_xlsx("steam-report.xlsx")     # requires the data extra
+case.export_xlsx("steam-report.xlsx")  # requires the data extra
 ```
 
 When process economics derive annual savings from the supplied reporting period,
@@ -407,7 +408,13 @@ materials = xi.analyze_material_system(
             "composition": {"product": 0.8, "gangue": 0.2},
         },
         {"id": "product", "mass": 80, "source": "separator", "material": "product"},
-        {"id": "tailings", "mass": 20, "source": "separator", "role": "loss", "material": "gangue"},
+        {
+            "id": "tailings",
+            "mass": 20,
+            "source": "separator",
+            "role": "loss",
+            "material": "gangue",
+        },
     ],
 )
 ```

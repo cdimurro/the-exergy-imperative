@@ -424,6 +424,9 @@ def screen_byproduct_valorization(
     dry_before_use: bool = False,
     transport_distance_km: float = 50.0,
     transport_mode: str = "truck",
+    transport_exergy_mwh_ex_per_t_km: float | None = None,
+    transport_cost_usd_per_t_km: float | None = None,
+    transport_emissions_tco2e_per_t_km: float | None = None,
     upgrading_exergy_mwh_per_t: float | None = None,
     displaced_virgin_exergy_mwh_per_t: float | None = None,
     avoided_disposal_exergy_mwh_per_t: float | None = None,
@@ -433,7 +436,7 @@ def screen_byproduct_valorization(
     avoided_tipping_fee_usd_per_t: float | None = None,
     ambient_temp_c: float = 20.0,
 ) -> dict[str, Any]:
-    """Evaluate Second-Law exergy, transport break-even, emissions & net $/t of byproduct valorization."""
+    """Screen counterfactual exergy leverage, transport break-even, emissions and net value."""
     mass = float(mass_tonnes)
     if mass <= 0.0 or not math.isfinite(mass):
         raise ValueError("mass_tonnes must be > 0.")
@@ -441,7 +444,27 @@ def screen_byproduct_valorization(
     tmode = transport_mode.strip().lower()
     if tmode not in _TRANSPORT_FACTORS:
         raise ValueError(f"transport_mode must be one of {sorted(_TRANSPORT_FACTORS)}.")
-    tr_ex_per_tkm, tr_usd_per_tkm, tr_co2_per_tkm = _TRANSPORT_FACTORS[tmode]
+    supplied_rates = (
+        transport_exergy_mwh_ex_per_t_km,
+        transport_cost_usd_per_t_km,
+        transport_emissions_tco2e_per_t_km,
+    )
+    use_supplied_rates = any(rate is not None for rate in supplied_rates)
+    if use_supplied_rates:
+        if any(
+            rate is None
+            or isinstance(rate, bool)
+            or not isinstance(rate, (int, float))
+            or not math.isfinite(rate)
+            or rate < 0
+            for rate in supplied_rates
+        ):
+            raise ValueError(
+                "Supply all three transport rates as finite, nonnegative numbers."
+            )
+        tr_ex_per_tkm, tr_usd_per_tkm, tr_co2_per_tkm = supplied_rates
+    else:
+        tr_ex_per_tkm, tr_usd_per_tkm, tr_co2_per_tkm = _TRANSPORT_FACTORS[tmode]
 
     preset = _BYPRODUCT_BY_ID.get(pathway_id.strip().lower()) if pathway_id else None
     if pathway_id and preset is None:
@@ -507,7 +530,7 @@ def screen_byproduct_valorization(
     t0_k = float(ambient_temp_c) + _KELVIN_OFFSET
     entropy_avoided_mj_k = total_net_ex * _MJ_PER_MWH / t0_k
     total_input_ex = max(1e-9, chem_ex + upg_ex + drying_ex + transport_ex)
-    val_eff = disp_ex / total_input_ex
+    leverage = round(disp_ex / total_input_ex, 4)
 
     disp_co2 = (
         float(displaced_co2_t_per_t)
@@ -560,7 +583,8 @@ def screen_byproduct_valorization(
         "net_exergy_saved_mwh_ex_per_t": round(net_ex_per_t, 4),
         "total_exergy_saved_mwh_ex": round(total_net_ex, 3),
         "entropy_avoided_mj_per_k": round(entropy_avoided_mj_k, 2),
-        "valorization_exergy_efficiency": round(val_eff, 4),
+        "counterfactual_exergy_leverage_ratio": leverage,
+        "valorization_exergy_efficiency": leverage,
         "transport_exergy_breakeven_km": round(breakeven_km, 1)
         if breakeven_km is not None
         else None,
@@ -571,4 +595,18 @@ def screen_byproduct_valorization(
         "total_net_economic_value_usd": round(net_usd_per_t * mass, 2),
         "formula_thermodynamics": formula_thermo,
         "fidelity_tier": "F1",
+        "warnings": [
+            "valorization_exergy_efficiency is deprecated; use counterfactual_exergy_leverage_ratio. "
+            "This compares displaced virgin-production exergy with local input exergy, "
+            "can exceed 1, and is not a Second-Law efficiency.",
+            *(
+                [
+                    "Used caller-supplied transport rates: "
+                    f"{tr_ex_per_tkm:.8g} MWh_ex/t-km, {tr_usd_per_tkm:.8g} USD/t-km, "
+                    f"{tr_co2_per_tkm:.8g} tCO2e/t-km."
+                ]
+                if use_supplied_rates
+                else []
+            ),
+        ],
     }

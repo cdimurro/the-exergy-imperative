@@ -119,7 +119,7 @@ def test_mcp_tools_return_recoverable_domain_errors():
     assert result["error"]["code"] == "MISSING_ENERGY_BASIS"
 
 
-def test_mcp_normalization_via_run_workflow_and_report_artifacts(tmp_path):
+def test_mcp_normalization_via_run_workflow_without_artifacts(tmp_path):
     server = create_mcp_server()
     normalized = _call_tool(
         server,
@@ -151,9 +151,9 @@ def test_mcp_normalization_via_run_workflow_and_report_artifacts(tmp_path):
             "outputs": {"json": str(output)},
         },
     )
-    assert reported["ok"] is True
-    assert reported["artifacts"][0]["path"] == str(output)
-    assert output.exists()
+    assert reported["ok"] is False
+    assert reported["error"]["code"] == "UNSUPPORTED_OUTPUT"
+    assert not output.exists()
 
 
 def test_mcp_capabilities_and_inspect_catalog_are_machine_readable():

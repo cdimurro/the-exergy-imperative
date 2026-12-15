@@ -10,9 +10,11 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
+from ._version import LIBRARY_VERSION
 from .assessment import MissingInputError, assess
 from .balance import analyze_balance
 from .biosphere import assess_biosphere_impact, screen_restoration_option
+from .byproduct_valorization import screen_byproduct_valorization
 from .circularity import screen_material_circularity
 from .datasets import list_datasets
 from .economics import (
@@ -36,6 +38,7 @@ from .matching import optimize_exergy_matching
 from .materials import analyze_material_definition
 from .models import ExergyStream
 from .packs import (
+    _load_bundled_technology_pack,
     assess_intensity_with_pack,
     assess_performance_with_pack,
     assess_process_with_pack,
@@ -65,7 +68,6 @@ from .validation import run_bundled_validation_suite
 from .weather import normalize_weather_performance
 
 AGENT_CONTRACT_VERSION = "1.0"
-LIBRARY_VERSION = "0.11.0"
 RECIPE_MODES = ("execute", "dry-run", "validate-only")
 REPORT_OUTPUTS = ("json", "html", "pdf", "xlsx", "excel_directory")
 
@@ -1096,6 +1098,13 @@ WORKFLOW_SPECS: tuple[WorkflowSpec, ...] = (
         output_formats=("json",),
     ),
     WorkflowSpec(
+        "byproduct-valorization",
+        "Compare the exergy, emissions, and economics of byproduct reuse against displaced virgin production.",
+        lambda inputs: _call(screen_byproduct_valorization, inputs),
+        _function_input_schema(screen_byproduct_valorization),
+        "byproduct-valorization",
+    ),
+    WorkflowSpec(
         "biosphere-impact",
         "Assess thermal, carbon, and land consequences in physical units without valuation.",
         lambda inputs: _call(assess_biosphere_impact, inputs),
@@ -1127,7 +1136,7 @@ def get_workflow_spec(name: str) -> WorkflowSpec:
             "UNKNOWN_WORKFLOW",
             f"unknown workflow {name!r}",
             suggested_fields=("workflow",),
-            hint="Use list_capabilities() or `exergy capabilities --json` to discover workflows.",
+            hint="Use MCP capabilities, Python list_capabilities(), or `exergy capabilities --json` to discover workflows.",
             details={"available_workflows": [item.id for item in WORKFLOW_SPECS]},
         ) from exc
 
@@ -1150,7 +1159,7 @@ def list_capabilities() -> dict[str, Any]:
         "interfaces": {
             "python": "exergy_imperative.run_recipe",
             "cli": "exergy run RECIPE.json --json",
-            "mcp": "exergy-mcp (install the mcp extra)",
+            "mcp": "exergy-mcp (included in the base package; no artifact exports)",
         },
         "workflows": [item.to_dict() for item in WORKFLOW_SPECS],
         "schemas": list_schemas(),
@@ -1178,7 +1187,7 @@ def list_capabilities() -> dict[str, Any]:
         },
         "safety": {
             "network_access": "No recipe workflow performs implicit network access.",
-            "file_writes": "Only execute-mode recipes with explicit outputs write files.",
+            "file_writes": "Python and CLI execute-mode recipes with explicit outputs write files. MCP workflow tools never export artifacts.",
             "licensed_data": "Publisher datasets are not bundled; local adapters contain field mappings only.",
             "health": (
                 "Pollutant outputs remain inventories with health context. The separate "
@@ -1360,7 +1369,7 @@ def search_capabilities(
             )
     if normalized_kind in {"auto", "pack"}:
         for item in bundled_technology_pack_info():
-            pack = load_technology_pack(str(item["id"]))
+            pack = _load_bundled_technology_pack(str(item["id"]))
             profile_terms = tuple(
                 str(value)
                 for records in pack.profiles.values()
@@ -1403,7 +1412,7 @@ def search_capabilities(
             )
     if normalized_kind in {"auto", "material"}:
         for pack_name in (str(item["id"]) for item in bundled_technology_pack_info()):
-            pack = load_technology_pack(pack_name)
+            pack = _load_bundled_technology_pack(pack_name)
             for item in pack.material_templates:
                 candidates.append(
                     {
@@ -1790,11 +1799,31 @@ def _normalize_recipe(
     properties = spec.input_schema.get("properties", {})
     unknown_inputs = sorted(set(inputs) - set(properties))
     if unknown_inputs:
+        hint = (
+            f'Use inspect_catalog(kind="workflow", name="{spec.id}") in MCP, '
+            f"or `exergy describe {spec.id} --kind workflow --json` in the CLI."
+        )
+        suggested_fields: tuple[str, ...] = ()
+        if spec.id == "economics" and (
+            {"annual_savings", "annual_savings_usd"} & set(unknown_inputs)
+        ):
+            suggested_fields = (
+                "annual_other_benefits",
+                "annual_energy_savings_mwh",
+                "energy_price_per_mwh",
+            )
+            hint = (
+                "Replace annual_savings or annual_savings_usd with annual_other_benefits "
+                "for annual monetary savings not modeled elsewhere (in the declared currency), "
+                "or use annual_energy_savings_mwh with energy_price_per_mwh for physical "
+                f"energy savings. Do not count the same benefit twice. {hint}"
+            )
         raise AgentNativeError(
             "UNKNOWN_INPUT_FIELD",
             f"unknown inputs for {spec.id}: " + ", ".join(unknown_inputs),
-            suggested_fields=tuple(unknown_inputs),
-            hint="Use describe_workflow() to inspect accepted inputs.",
+            suggested_fields=suggested_fields,
+            hint=hint,
+            details={"unknown_fields": unknown_inputs},
         )
     _validate_input_values(spec.id, inputs, properties)
     required = tuple(spec.input_schema.get("required", ()))
@@ -1831,6 +1860,15 @@ def validate_recipe(
     """Validate recipe structure without executing calculations or writing files."""
 
     spec, inputs, outputs, selected_mode = _normalize_recipe(recipe, mode)
+    return _recipe_plan(spec, inputs, outputs, selected_mode)
+
+
+def _recipe_plan(
+    spec: WorkflowSpec,
+    inputs: Mapping[str, Any],
+    outputs: Mapping[str, str],
+    selected_mode: str,
+) -> dict[str, Any]:
     properties = spec.input_schema.get("properties", {})
     defaults = {
         name: details["default"]
@@ -1906,11 +1944,35 @@ def run_recipe(recipe: Mapping[str, Any], *, mode: str | None = None) -> RecipeR
     the calculation and writes only explicitly requested outputs.
     """
 
+    return _run_recipe(recipe, mode=mode)
+
+
+def _run_recipe(
+    recipe: Mapping[str, Any],
+    *,
+    mode: str | None = None,
+    allow_artifacts: bool = True,
+    prepare_inputs: Callable[[dict[str, Any]], None] | None = None,
+) -> RecipeResult:
     spec, inputs, outputs, selected_mode = _normalize_recipe(recipe, mode)
-    plan = validate_recipe(recipe, mode=selected_mode)
+    if not allow_artifacts and selected_mode == "execute" and outputs:
+        raise AgentNativeError(
+            "UNSUPPORTED_OUTPUT",
+            "MCP workflows cannot write artifacts.",
+            suggested_fields=("mode", "outputs"),
+            hint=(
+                'Remove outputs to calculate in MCP, or use mode="dry-run" or '
+                '"validate-only" to inspect the recipe without writing. '
+                "To export files, run the recipe locally with `exergy run` or Python run_recipe."
+            ),
+            details={"supported_outputs": []},
+        )
+    plan = _recipe_plan(spec, inputs, outputs, selected_mode)
     if selected_mode == "validate-only":
         return RecipeResult(spec.id, selected_mode, plan=plan)
     try:
+        if prepare_inputs is not None:
+            prepare_inputs(inputs)
         result = spec.executor(inputs)
     except AgentNativeError:
         raise
@@ -1920,7 +1982,7 @@ def run_recipe(recipe: Mapping[str, Any], *, mode: str | None = None) -> RecipeR
     try:
         artifacts = (
             _write_artifacts(spec, result, result_payload, outputs)
-            if selected_mode == "execute"
+            if allow_artifacts and selected_mode == "execute" and outputs
             else ()
         )
     except AgentNativeError:
