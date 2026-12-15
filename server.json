@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.cdimurro/exergy-imperative",
   "title": "The Exergy Imperative",
-  "description": "Exergy-matching optimizer, material circularity, biosphere screening, emissions, and economics.",
+  "description": "Material & system design optimization, thermal pinch, exergy matching, circularity, and economics.",
   "repository": {
     "url": "https://github.com/cdimurro/the-exergy-imperative",
     "source": "github"
   },
   "websiteUrl": "https://exergyfactor.com",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "exergy-imperative",
-      "version": "0.9.0",
+      "version": "0.10.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
