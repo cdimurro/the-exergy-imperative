@@ -21,8 +21,18 @@ from .schema import load_schema
 LEGACY_PROTOCOL = "2024-11-05"
 TEXT_PROTOCOLS = (LEGACY_PROTOCOL, "2025-03-26")
 STRUCTURED_PROTOCOLS = ("2025-06-18", "2025-11-25")
-READ_ONLY = {"readOnlyHint": True, "openWorldHint": False}
-LIVE_CACHE = {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True}
+READ_ONLY = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+LIVE_CACHE = {
+    "readOnlyHint": False,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": True,
+}
 CACHE_DESCRIPTION = (
     "use_cache=true (default) reads and may populate a per-user disk cache; "
     "use_cache=false bypasses cache reads and writes but still permits network requests."
