@@ -4,6 +4,8 @@
 [![PyPI](https://img.shields.io/pypi/v/exergy-imperative.svg)](https://pypi.org/project/exergy-imperative/)
 [![Python](https://img.shields.io/pypi/pyversions/exergy-imperative.svg)](https://pypi.org/project/exergy-imperative/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.cdimurro%2Fexergy--imperative-blue)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.cdimurro%2Fexergy-imperative)
+[![M8ven Score](https://m8ven.ai/badge/mcp/cdimurro/the-exergy-imperative)](https://m8ven.ai/mcp/cdimurro/the-exergy-imperative?s=readme)
 
 **A Python Library and Guide for analyzing exergy, emissions, health, and economics using the data that you already have.** Give it as little as an equipment
 name and a country; every default it fills in stays visible, sourced, and is replaceable with your own data or measurements.

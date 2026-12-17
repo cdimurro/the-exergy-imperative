@@ -188,7 +188,7 @@ def test_stdio_negotiates_text_and_structured_errors(protocol):
         json.loads(line)["result"] for line in stdout.getvalue().splitlines()
     )
     assert init["protocolVersion"] == protocol
-    assert init["serverInfo"]["version"] == "0.11.2"
+    assert init["serverInfo"]["version"] == "0.11.3"
     advertised = listing["tools"]
     assert len(advertised) == 18
     for tool in advertised:
@@ -229,7 +229,19 @@ def test_discovery_reports_external_tools_and_no_artifact_exports(
         "optimize_material_design",
     }
     for tool in capabilities["mcp"]["tools"]:
-        assert tool["annotations"]["readOnlyHint"] == (tool["name"] not in live)
+        ann = tool["annotations"]
+        for hint in (
+            "readOnlyHint",
+            "destructiveHint",
+            "idempotentHint",
+            "openWorldHint",
+        ):
+            assert isinstance(ann.get(hint), bool), (
+                f"{tool['name']} missing bool {hint}"
+            )
+        assert ann["readOnlyHint"] == (tool["name"] not in live)
+        assert ann["destructiveHint"] is False
+        assert ann["idempotentHint"] is True
         if tool["name"] in live:
             assert "use_cache=false" in tool["description"]
     workflow = _call(server, "inspect_catalog", kind="workflow", name="assessment")[
