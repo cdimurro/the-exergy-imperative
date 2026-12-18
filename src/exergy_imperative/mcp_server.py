@@ -703,7 +703,7 @@ def create_mcp_server() -> Server:
         cold_utility_temp_c: float | None = None,
         delta_t_min_sweep_c: list[float] | None = None,
     ) -> dict[str, Any]:
-        """Run exact Linnhoff Pinch Analysis, Grand Composite Curve, across-pinch heat pump check, and delta-T_min exergy-vs-area sweep."""
+        """Run exact Linnhoff Pinch Analysis (including piecewise segments and isothermal phase-change streams), Grand Composite Curve, HEN tick-off match targets, across-pinch heat pump check, and delta-T_min exergy-vs-area sweep."""
 
         try:
             return _optimize_thermal_pinch(
@@ -727,7 +727,7 @@ def create_mcp_server() -> Server:
         components: list[dict[str, Any]] | None = None,
         ambient_temp_c: float = 20.0,
     ) -> dict[str, Any]:
-        """Optimize thermal/power, electrochemical/electronics, and synthetic/biofuel system designs (parametric Pareto + sensitivities) or diagnose flowsheet bottlenecks."""
+        """Optimize 30 Second-Law system design models (thermal/power, data center & HVAC, H2/DAC/CCS, HTHP/Carnot, solar PV/storage, syn/biofuels, heavy industry), diagnose flowsheet bottlenecks (mode='diagnose'), or close stoichiometric reactive combustion exergy balances (mode='combustion')."""
 
         try:
             return _optimize_system_design(

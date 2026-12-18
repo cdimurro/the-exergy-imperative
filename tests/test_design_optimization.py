@@ -143,9 +143,9 @@ def test_all_18_system_design_models_satisfy_second_law_invariants(model_name: s
 
 
 def test_system_design_parametric_sweeps_and_flowsheet_diagnose():
-    assert len(list_system_design_models(domain="synthetic_biofuels")) == 7
+    assert len(list_system_design_models(domain="synthetic_biofuels")) == 9
     assert len(list_system_design_models(domain="electrochemical_electronics")) == 4
-    assert len(list_system_design_models(domain="industrial_thermal_power")) == 7
+    assert len(list_system_design_models(domain="industrial_thermal_power")) == 8
 
     # Multistage compressor: 3 stages must beat 1 stage in Second-Law efficiency
     comp = optimize_system_design(
