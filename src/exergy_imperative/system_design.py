@@ -19,13 +19,21 @@ import itertools
 import math
 from typing import Any, Mapping, Sequence
 
+from ._reactive_exergy import analyze_combustion_exergy
+from .system_design_clean_industry import CLEAN_INDUSTRY_SYSTEM_MODELS
 from .system_design_fuels import FUEL_SYSTEM_MODELS
+from .system_design_infrastructure import INFRASTRUCTURE_SYSTEM_MODELS
 from .system_design_models import CORE_SYSTEM_MODELS
 
 _K0 = 273.15
 _MAX_GRID_POINTS = 512
 
-ALL_SYSTEM_MODELS = {**CORE_SYSTEM_MODELS, **FUEL_SYSTEM_MODELS}
+ALL_SYSTEM_MODELS = {
+    **CORE_SYSTEM_MODELS,
+    **FUEL_SYSTEM_MODELS,
+    **INFRASTRUCTURE_SYSTEM_MODELS,
+    **CLEAN_INDUSTRY_SYSTEM_MODELS,
+}
 
 
 def list_system_design_models(domain: str | None = None) -> list[dict[str, Any]]:
@@ -225,8 +233,25 @@ def optimize_system_design(
         if not components:
             raise ValueError("diagnose mode requires components")
         return _run_diagnose(components)
+    if selected == "combustion":
+        comb_params = dict(params or {})
+        fuel = str(comb_params.pop("fuel", model or "")).strip()
+        if not fuel:
+            raise ValueError(
+                "combustion mode requires params['fuel'] (or model=<fuel>)"
+            )
+        return {
+            "schema_version": "1.0",
+            "mode": "combustion",
+            "tier": "F2",
+            **analyze_combustion_exergy(
+                fuel,
+                ambient_temp_c=ambient_temp_c,
+                **comb_params,
+            ),
+        }
     if selected != "parametric":
-        raise ValueError("mode must be 'parametric' or 'diagnose'")
+        raise ValueError("mode must be 'parametric', 'diagnose', or 'combustion'")
     if not model:
         raise ValueError(
             "parametric mode requires model. Valid models: "

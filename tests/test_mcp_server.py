@@ -198,7 +198,7 @@ def test_mcp_capabilities_and_inspect_catalog_are_machine_readable():
         {"kind": "system_models", "domain": "synthetic_biofuels"},
     )
     assert sys_models["ok"] is True
-    assert len(sys_models["models"]) == 7
+    assert len(sys_models["models"]) == 9
 
 
 def test_mcp_design_optimization_and_domain_tools():
