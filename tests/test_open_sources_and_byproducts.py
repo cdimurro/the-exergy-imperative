@@ -678,4 +678,4 @@ def test_mcp_server_still_18_tools_and_wires_open_sources_and_byproducts(
     assert opt["ok"] is True
     assert opt["feasible_count"] == 2
     assert len(opt["live_material_provenance"]) == 2
-    assert xi.__version__ == "0.12.0"
+    assert xi.__version__ == "0.12.1"

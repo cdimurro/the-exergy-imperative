@@ -153,6 +153,36 @@ def internal_rate_of_return(cash_flows: Sequence[float]) -> float | None:
     return 1.0 / discount_factor - 1.0
 
 
+def modified_internal_rate_of_return(
+    cash_flows: Sequence[float],
+    finance_rate: float,
+    reinvest_rate: float | None = None,
+) -> float | None:
+    """Return periodic MIRR, handling multi-sign-change cash flows cleanly."""
+
+    values = tuple(
+        _number(value, f"cash flow {index}") for index, value in enumerate(cash_flows)
+    )
+    if len(values) < 2:
+        return None
+    f_rate = _rate(finance_rate, "finance_rate")
+    r_rate = f_rate if reinvest_rate is None else _rate(reinvest_rate, "reinvest_rate")
+    periods = len(values) - 1
+    pv_negative = sum(
+        value / (1.0 + f_rate) ** period
+        for period, value in enumerate(values)
+        if value < 0.0
+    )
+    fv_positive = sum(
+        value * (1.0 + r_rate) ** (periods - period)
+        for period, value in enumerate(values)
+        if value > 0.0
+    )
+    if pv_negative >= 0.0 or fv_positive <= 0.0:
+        return None
+    return (fv_positive / (-pv_negative)) ** (1.0 / periods) - 1.0
+
+
 def levelized_cost(
     costs: Sequence[float],
     output: Sequence[float],
@@ -223,6 +253,7 @@ class EconomicResult:
     annual_carbon_prices_per_tonne: tuple[float, ...]
     assumptions: Mapping[str, Any]
     warnings: tuple[str, ...] = ()
+    mirr: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -233,6 +264,7 @@ class EconomicResult:
             "cash_flows": list(self.cash_flows),
             "npv": self.npv,
             "irr": self.irr,
+            "mirr": self.mirr,
             "simple_payback_years": self.simple_payback_years,
             "discounted_payback_years": self.discounted_payback_years,
             "benefit_cost_ratio": self.benefit_cost_ratio,
@@ -443,6 +475,7 @@ def evaluate_economics(
         cash_flows=tuple(cash_flows),
         npv=net_present_value(rate, cash_flows),
         irr=result_irr,
+        mirr=modified_internal_rate_of_return(cash_flows, rate),
         simple_payback_years=simple_payback_period(cash_flows),
         discounted_payback_years=discounted_payback_period(rate, cash_flows),
         benefit_cost_ratio=benefit_cost,

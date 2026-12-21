@@ -337,6 +337,40 @@ def test_technology_cost_comparison_requires_common_price_year(second_price_year
         )
 
 
+def test_mirr_handles_standard_and_multi_sign_change_cash_flows():
+    # Standard single sign change: [-100, 60, 60] at 10% finance and reinvest rate
+    # FV(+) = 60*1.1 + 60 = 126; PV(-) = -100; MIRR = (126/100)^(1/2) - 1
+    assert xi.modified_internal_rate_of_return([-100, 60, 60], 0.10) == pytest.approx(
+        (126.0 / 100.0) ** 0.5 - 1.0
+    )
+    # Multi-sign-change (decommissioning outflow in final year): IRR is None, MIRR is defined
+    decomm = [-100, 230, -132]
+    assert xi.internal_rate_of_return(decomm) is None
+    mirr = xi.modified_internal_rate_of_return(decomm, 0.08, 0.05)
+    expected_pv_neg = 100.0 + 132.0 / (1.08**2)
+    expected_fv_pos = 230.0 * 1.05
+    assert mirr == pytest.approx((expected_fv_pos / expected_pv_neg) ** 0.5 - 1.0)
+    # Degenerate all-positive or all-negative series returns None
+    assert xi.modified_internal_rate_of_return([10, 20, 30], 0.05) is None
+    assert xi.modified_internal_rate_of_return([-10, -20], 0.05) is None
+    assert xi.modified_internal_rate_of_return([-100], 0.05) is None
+
+
+def test_evaluate_economics_reports_mirr():
+    result = xi.evaluate_economics(
+        capital_cost=100_000,
+        annual_energy_savings_mwh=500,
+        energy_price_per_mwh=60,
+        project_life_years=10,
+        discount_rate=0.07,
+    )
+    assert result.mirr is not None
+    assert result.mirr == pytest.approx(
+        xi.modified_internal_rate_of_return(result.cash_flows, 0.07)
+    )
+    assert result.to_dict()["mirr"] == pytest.approx(result.mirr)
+
+
 def test_technology_cost_accepts_integral_float_project_life():
     result = xi.evaluate_technology_cost_scenario(
         {
