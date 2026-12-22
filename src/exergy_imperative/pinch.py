@@ -13,6 +13,11 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from ._pinch_hen import (
+    expand_piecewise_and_phase_change_streams,
+    recommend_hen_matches,
+)
+
 _KELVIN_OFFSET = 273.15
 
 
@@ -248,13 +253,20 @@ def optimize_thermal_pinch(
 
     if not streams:
         raise ValueError("streams must contain at least one hot or cold thermal stream")
-    parsed = [_parse_stream(item, i) for i, item in enumerate(streams)]
+    expanded = expand_piecewise_and_phase_change_streams(streams)
+    parsed = [_parse_stream(item, i) for i, item in enumerate(expanded)]
     primary = _solve_pinch_single(
         parsed,
         delta_t_min_c=delta_t_min_c,
         ambient_temp_c=ambient_temp_c,
         hot_utility_temp_c=hot_utility_temp_c,
         cold_utility_temp_c=cold_utility_temp_c,
+    )
+    hen_matches = recommend_hen_matches(
+        parsed,
+        pinch_hot_c=primary["pinch_hot_temp_c"],
+        pinch_cold_c=primary["pinch_cold_temp_c"],
+        delta_t_min_c=delta_t_min_c,
     )
     sweep_results: list[dict[str, Any]] = []
     if delta_t_min_sweep_c:
@@ -291,5 +303,6 @@ def optimize_thermal_pinch(
             "Do not add external cold utility above the pinch.",
         ],
         **primary,
+        "hen_matches": hen_matches,
         "delta_t_min_sweep": sweep_results,
     }

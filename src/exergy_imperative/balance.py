@@ -5,6 +5,9 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
+from ._reactive_exergy import analyze_combustion_exergy
+
+__all__ = ["analyze_balance", "analyze_combustion_exergy"]
 from .models import BalanceResult, ExergyStream
 from .units import convert_energy
 

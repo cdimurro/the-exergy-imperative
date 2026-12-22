@@ -1,5 +1,9 @@
 """The Exergy Imperative public Python API."""
 
+from ._pinch_hen import (
+    expand_piecewise_and_phase_change_streams,
+    recommend_hen_matches,
+)
 from ._version import LIBRARY_VERSION as _LIBRARY_VERSION
 from .adapters import (
     LocalDatasetAdapter,
@@ -25,7 +29,7 @@ from .agent import (
     validate_recipe,
 )
 from .assessment import MissingInputError, assess
-from .balance import analyze_balance
+from .balance import analyze_balance, analyze_combustion_exergy
 from .biosphere import (
     BiosphereImpactResult,
     RestorationScreeningResult,
@@ -71,6 +75,7 @@ from .economics import (
     evaluate_technology_cost_scenario,
     internal_rate_of_return,
     levelized_cost,
+    modified_internal_rate_of_return,
     net_present_value,
     price_trajectory,
     simple_payback_period,
@@ -594,6 +599,7 @@ __all__ = [
     "infer_mapping",
     "internal_rate_of_return",
     "is_energy_unit",
+    "modified_internal_rate_of_return",
     "kinetic_exergy",
     "levelized_cost",
     "list_datasets",
@@ -780,6 +786,9 @@ __all__ = [
     "ASHBY_OBJECTIVES",
     "optimize_material_design",
     "PinchStream",
+    "analyze_combustion_exergy",
+    "expand_piecewise_and_phase_change_streams",
+    "recommend_hen_matches",
     "optimize_thermal_pinch",
     "ALL_SYSTEM_MODELS",
     "list_system_design_models",

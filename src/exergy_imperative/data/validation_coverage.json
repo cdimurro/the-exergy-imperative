@@ -178,7 +178,7 @@
       "id": "economics",
       "title": "Discounted cash flow and technology economics",
       "level": "analytically-validated",
-      "public_api": ["capital_recovery_factor", "compare_technology_cost_scenarios", "discounted_payback_period", "evaluate_economics", "evaluate_technology_cost_scenario", "internal_rate_of_return", "levelized_cost", "net_present_value", "price_trajectory", "simple_payback_period", "stranded_asset_value", "stranded_cost_sensitivity"],
+      "public_api": ["capital_recovery_factor", "compare_technology_cost_scenarios", "discounted_payback_period", "evaluate_economics", "evaluate_technology_cost_scenario", "internal_rate_of_return", "levelized_cost", "modified_internal_rate_of_return", "net_present_value", "price_trajectory", "simple_payback_period", "stranded_asset_value", "stranded_cost_sensitivity"],
       "tests": ["tests/test_economics.py", "tests/test_scientific_validation.py"],
       "case_ids": ["capital-recovery-7pct-20yr", "npv-two-period-cashflow"],
       "evidence": [{"title": "NIST life-cycle costing methodology", "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/BSS/nbsbuildingscience113.pdf", "locator": "discounted present-value and capital-recovery equations"}],
