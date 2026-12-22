@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.12.1
+
+- Add `modified_internal_rate_of_return` (`mirr`) to `exergy_imperative.economics`,
+  expose optional `mirr` on `EconomicResult` / `economic-result.schema.json`, and
+  export it from the package root so multi-sign-change cash flows (such as projects
+  with end-of-life decommissioning outflows) return a deterministic periodic rate
+  alongside `irr`.
+- Fix stale `.agents/skills/exergy-imperative/SKILL.md` tool inventory (updating
+  from outdated 15-tool names to the exact 18 MCP tools) and align package
+  metadata (`Development Status :: 4 - Beta`) and documentation with the 30
+  Second-Law system models and 15 keyless open scientific APIs.
+- Cap open-source adapter HTTP responses at 10 MB and require ASCII state codes
+  in the EPA TRI and GHGRP lookups.
+
+## 0.12.0
+
+- Expand `optimize_system_design` to 30 Second-Law system models (including data
+  center liquid cooling, HVAC psychrometrics, H2/DAC/CCS, Carnot batteries, solar
+  PV/storage, and synthetic/biofuels), add piecewise phase-change pinch + HEN
+  synthesis in `optimize_thermal_pinch`, and add reactive combustion exergy
+  balances.
+
 ## 0.11.1
 
 - Keep all 18 MCP tools while forbidding artifact exports in MCP recipes.

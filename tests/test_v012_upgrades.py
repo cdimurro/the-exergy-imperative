@@ -33,7 +33,7 @@ NEW_MODELS = (
 
 
 def test_version_and_exact_18_mcp_tools() -> None:
-    assert ei.__version__ == "0.12.0"
+    assert ei.__version__ == "0.12.1"
     server = create_mcp_server()
     tools = server.tool_discovery()
     assert len(tools) == 18

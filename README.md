@@ -50,11 +50,14 @@ funnel:
   upward) from a bare technology name to measured site data. Every number
   carries provenance, a range, and warnings — screening defaults are never
   passed off as measurements.
-- **The whole business case, not just thermodynamics.** Exergetic efficiency
-  and destruction, AR6 20/100-year climate impact, pollutant inventories,
-  sourced EPA public-health benefit ranges, and project economics (NPV, IRR,
-  payback, levelized cost,
-  marginal abatement cost) in one result.
+- **Six core domains in one library.** Thermodynamics & exergy (including 30
+  Second-Law system models, Linnhoff pinch + HEN, and reactive combustion),
+  materials & circularity (Ashby Pareto design, 92-element Szargut chemistry,
+  18 byproduct pathways), environmental impacts (AR6 20/100-year climate,
+  pollutant inventories, biosphere screening), human health (sourced U.S. EPA
+  regional monetized outdoor-air benefit ranges), 15 keyless open scientific
+  APIs, and project economics (NPV, IRR, MIRR, payback, levelized cost,
+  marginal abatement cost, stranded assets).
 - **Data plumbing built in.** Auditable ingestion from CSV, Excel,
   Parquet, JSON, and SQL with unit conversion and mapping inference; native
   Excel input templates and workbook reports; weather normalization from NASA

@@ -12,6 +12,7 @@
     "cash_flows": {"type": "array", "minItems": 2, "items": {"type": "number"}},
     "npv": {"type": "number"},
     "irr": {"type": ["number", "null"]},
+    "mirr": {"type": ["number", "null"]},
     "simple_payback_years": {"type": ["number", "null"], "minimum": 0},
     "discounted_payback_years": {"type": ["number", "null"], "minimum": 0},
     "benefit_cost_ratio": {"type": ["number", "null"]},
