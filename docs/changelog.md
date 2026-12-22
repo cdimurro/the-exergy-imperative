@@ -11,6 +11,8 @@
   from outdated 15-tool names to the exact 18 MCP tools) and align package
   metadata (`Development Status :: 4 - Beta`) and documentation with the 30
   Second-Law system models and 15 keyless open scientific APIs.
+- Cap open-source adapter HTTP responses at 10 MB and require ASCII state codes
+  in the EPA TRI and GHGRP lookups.
 
 ## 0.12.0
 
