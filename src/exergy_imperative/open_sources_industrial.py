@@ -153,7 +153,7 @@ def fetch_epa_tri(
             "query must be a 2-letter US state (e.g. 'OH') or chemical name."
         )
     n = max(1, min(int(limit), 25))
-    if len(q) == 2 and q.isalpha():
+    if len(q) == 2 and q.isascii() and q.isalpha():
         url = f"https://data.epa.gov/efservice/tri_facility/state_abbr/{q}/rows/0:{n - 1}/JSON"
         mode = "state_facilities"
     else:
@@ -211,7 +211,7 @@ def fetch_epa_ghgrp(
 ) -> dict[str, Any]:
     """Fetch normalized US EPA GHGRP large industrial emitter facilities by state."""
     st = str(state).strip().upper()
-    if len(st) != 2 or not st.isalpha():
+    if len(st) != 2 or not st.isascii() or not st.isalpha():
         raise ValueError("query must be a 2-letter US state abbreviation (e.g. 'TX').")
     n = max(1, min(int(limit), 25))
     url = f"https://data.epa.gov/efservice/pub_dim_facility/state/{st}/rows/0:{n - 1}/JSON"
