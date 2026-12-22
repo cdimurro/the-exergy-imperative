@@ -17,6 +17,7 @@ from ._version import LIBRARY_VERSION
 USER_AGENT = f"exergy-imperative/{LIBRARY_VERSION} (https://github.com/cdimurro/the-exergy-imperative)"
 DEFAULT_TIMEOUT_S = 15.0
 DEFAULT_CACHE_TTL_S = 86_400.0  # 24 hours
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
 
 
 class OpenSourceError(RuntimeError):
@@ -82,7 +83,11 @@ def fetch_json_cached(
     req = urllib.request.Request(url, headers=req_headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw_bytes = resp.read()
+            raw_bytes = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw_bytes) > MAX_RESPONSE_BYTES:
+            raise OpenSourceError(
+                f"{provider} response for {url} exceeded {MAX_RESPONSE_BYTES} bytes."
+            )
     except urllib.error.HTTPError as exc:
         raise OpenSourceError(
             f"{provider} HTTP {exc.code} for {url}: {exc.reason}"

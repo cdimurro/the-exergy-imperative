@@ -40,8 +40,8 @@ class _FakeHTTPResponse:
             else json.dumps(payload).encode("utf-8")
         )
 
-    def read(self) -> bytes:
-        return self._raw
+    def read(self, size: int = -1) -> bytes:
+        return self._raw if size is None or size < 0 else self._raw[:size]
 
     def __enter__(self) -> _FakeHTTPResponse:
         return self
